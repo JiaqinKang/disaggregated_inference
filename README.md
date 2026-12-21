@@ -38,6 +38,23 @@ Total time for 128 tokens (1K / 4K / 8K):
 | our pp (L=18) | 3.52 / 4.22 / 5.03 s | 1.15–1.22x |
 | **stock vLLM 0.35.0 PP via Ray (L=16)** | **3.37 / 3.94 / 4.79 s** | **1.21–1.27x** |
 
+Tokens per second (batch 1; 1K / 4K / 8K prompt):
+
+| | decode tok/s (1000 / TPOT) | prefill tok/s (prompt / TTFT) | end-to-end tok/s (128 / total) |
+|---|---|---|---|
+| vLLM 0.35.0, Spark only | 32.4 / 31.1 / 29.4 | 3,324 / 5,608 / 5,812 | 30.3 / 26.6 / 22.3 |
+| our pp (L=18; C=2048, C=4096 for 8K) | 38.8 / 35.7 / 33.0 | 4,073 / 6,189 / 6,996 | 36.3 / 30.4 / 25.5 |
+| **stock vLLM 0.35.0 PP via Ray (L=16)** | **40.7 / 39.0 / 36.9** | 4,099 / 6,003 / 6,050 | **37.9 / 32.5 / 26.7** |
+
+**The two-node gain is mostly in decode, not TTFT.** Against vLLM 0.35 on the Spark only, vLLM PP decodes **1.25x
+faster** at every prompt length, while TTFT improves 1.23x at 1K but only 1.07x / 1.04x at 4K / 8K.
+- Decode reads every layer's weights once per token, so its speed follows memory bandwidth: about 1 TB/s on the
+  3090 Ti vs 273 GB/s on the GB10.
+- Moving 16 layers to the 3090 Ti costs one 4 KB hidden-state hop per token.
+- The original split mode only moved prefill, so it sped up TTFT, and its decode (our kernels, all on the Spark) was
+  3–7 % *slower* than vLLM 0.19's.
+- All figures are single-request. Throughput with concurrent requests has not been measured for vLLM PP.
+
 ## Conclusion: which to use
 
 - **For serving, use stock vLLM 0.35 with pipeline parallelism.**
