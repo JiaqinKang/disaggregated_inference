@@ -16,6 +16,7 @@ Raw data is in `results/`. Every number below can be regenerated with the comman
 | Do prefill and decode run on their designated nodes? | Prefill of layers 0–17 runs on the 3090 Ti. Layers 18–47 of prefill and **all** decode run on the Spark. |
 | Do tokens match a single-node reference? | Split vs HF transformers: **128/128 exact** on 1K and 4K. 8K and 256 diverge at BF16 near-ties (§6). |
 | Does it beat the best single node? | TTFT is lower by **5–14 %** than vLLM 0.19.0 on the Spark only. TPOT is 2–6 % higher (our decode kernels), so total latency for 128 tokens is 1–3 % **higher** than vLLM's. |
+| Can stock vLLM do the split? | Yes. vLLM 0.35.0 pipeline parallel over Ray puts 16 layers on the 3090 Ti and 32 on the Spark. It is the fastest configuration measured: **1.21–1.27x** vLLM on the Spark only for 128 tokens, and 4–7 % faster than our pp (§4.5). |
 
 ## 2. Network baseline (Phase 1) — host memory, RDMA WRITE, 1 RC QP, qd 16
 
@@ -133,6 +134,62 @@ Median of 3 runs, 128 tokens, same session:
 - **Spark-only runs in this session were noisy at 8K** (TTFT 1330–2222 ms), so comparisons use the vLLM baseline and the earlier stable runtime numbers (§4.1).
 - **Correctness** (`results/validation_pp_vs_reference.json`): p4k 128/128 vs HF; p256 80 (margin 0.5), p1k 76 (margin 0.125), p8k 56 (margin 0.125) — all at near-ties, the same pattern as the single-node runtime.
 - **Limits:** batch 1 on the 3090 Ti (one KV slot; pp requests are serialized there). VRAM peaks at 23.8 of 24.0 GiB with the decode graphs captured. Cancel/timeout paths for pp share the split code but were not separately fault-tested.
+
+### 4.5 Stock vLLM 0.35.0 with pipeline parallelism across both nodes (added 2026-12-21)
+
+The same layer split, done with unmodified vLLM 0.35.0 (the latest release) through a Ray cluster
+(`scripts/vllm_pp_serve.sh`). PP rank 0 is the 3090 Ti: layers 0..L-1 plus the API server. PP rank 1 is the Spark:
+the remaining layers plus lm_head. NCCL runs over the same RoCE link with GDR 0
+(`NCCL_NET_GDR_LEVEL=LOC`, `NCCL_DMABUF_ENABLE=0`), so traffic is staged through host memory.
+The client is `benchmarks/vllm_server_bench.py`: same prompts and method as the vLLM baseline, over HTTP, non-streamed,
+with TTFT measured as max_tokens 1. Each figure is the median of 3:
+
+| config | TTFT 1K / 4K / 8K (ms) | TPOT 1K / 4K / 8K (ms) | total 1K / 4K / 8K (s) |
+|---|---|---|---|
+| vLLM 0.19.0, Spark only (offline API) | 292 / 706 / 1381 | 31.5 / 32.9 / 34.8 | 4.29 / 4.89 / 5.80 |
+| vLLM 0.35.0, Spark only (server, `results/vllm035_spark_only.csv`) | 308 / 730 / 1410 | 30.8 / 32.2 / 34.0 | 4.23 / 4.81 / 5.73 |
+| our pp L18 C2048 / C4096 (§4.4) | 251 / 662 / 1171 | 25.8 / 28.0 / 30.3 | 3.52 / 4.22 / 5.03 |
+| **vLLM 0.35.0 PP L16, Ray, defaults** (`results/vllm035_ray_pp_L16.csv`) | 250 / 682 / 1354 | 24.6 / 25.7 / 27.1 | **3.37 / 3.94 / 4.79** |
+| vLLM 0.35.0 PP L16, mp launcher, same flags (`results/vllm035_mp_pp_L16.csv`) | 251 / 686 / 1359 | 24.7 / 25.6 / 27.2 | 3.39 / 3.94 / 4.81 |
+| vLLM 0.35.0 PP L18, mp, forced memory settings* (`results/vllm035_pp_L18.csv`) | 245 / 850 / 1719 | 23.9 / 25.0 / 26.4 | 3.29 / 4.02 / 5.05 |
+
+\* `--kv-cache-memory 360000000 --gpu-memory-utilization 0.955 --max-num-batched-tokens 1024`. This squeezes
+18 layers in by removing vLLM's safety margin. It leaves 9,728 KV tokens (1.15 concurrent 8K requests), and it is
+superseded by L16.
+
+- **Ray vs mp:** within 0.5 % at the same configuration, and the tokens are identical. Ray only places processes;
+  the data path is NCCL in both cases.
+- **vLLM PP (Ray, L16) vs our pp (L18):**
+  - Decode is 5–11 % faster per token, even with 2 more layers on the slower GB10.
+  - 4K/8K prefill is 3–16 % slower.
+  - For 128 tokens, total time is 4–7 % lower.
+  - The KV cache holds 39,936–53,248 tokens (4.7–6.3 concurrent 8K requests) vs 1 slot in our runtime.
+- **The gain comes from the layer split, not the newer vLLM.** On the Spark only, 0.35 and 0.19 are within 2 %.
+  Our per-layer decode is the slower part (see §7).
+- **Why L16:** vLLM keeps a 1 GiB safety margin plus the activation peak (0.47 GiB) free on every GPU.
+  - With 18 or 17 layers (21.5 / 20.4 GiB of weights) on the 3090 Ti, there is no room for one 8448-token KV cache.
+    The desktop also holds about 0.4 GiB of that GPU.
+  - Removing the margin (the * row) made the first request run out of memory until the chunk size was cut to 1024.
+- **Correctness vs the vLLM 0.19 baseline tokens:**
+  - L16: 125/128 (1K), 128/128 (4K), 80/128 (8K).
+  - L18: 128/128, 128/128, 53/128.
+  - The divergences are near-tie flips. Our pp gets 56 at 8K vs HF.
+- **Launch problems and their root causes:**
+  1. *Network names differ per node, and Ray copies `NCCL_*` and `VLLM_*` from the head.*
+     Fixed at the root: device lists valid on both nodes, and node IPs from `ray start --node-ip-address`.
+  2. *Ray 2.61 needs token auth.* Fixed by generating a token and sharing it, kept outside the repo.
+  3. *Uncapped FlashInfer JIT builds exhausted the Spark's unified memory and hung it once.* Fixed with `MAX_JOBS=6`.
+  4. *The 3090 Ti holds only 7 of 16 shards, and vLLM refuses an index that lists missing shards.*
+     Fixed with symlinks and a trimmed index.
+  5. *The wheel's FA2 cannot run on GB10 under driver 580 (CUDA 13.0 vs a CUDA 13.2 build).*
+     Worked around with `--attention-backend FLASHINFER`. The root fix is a newer Spark driver, not applied (spec).
+  6. *vLLM runs a FlashInfer autotune on sm_121 but not on sm_86, so the PP ranks deadlock at startup.*
+     Worked around with `--moe-backend triton --disable-flashinfer-autotune`. The root fix is upstream in vLLM.
+  7. *Setting `--kv-cache-memory` on one mp node only deadlocked the ranks.*
+     Gone with Ray: a single command line configures both ranks.
+- **Limits:**
+  - The setup (x86 + aarch64, SM 8.6 + SM 12.1, mixed memory sizes) is not one vLLM tests.
+  - The PP split is fixed at launch.
 
 ## 5. Optimization log (Phase 5): each change measured before and after
 

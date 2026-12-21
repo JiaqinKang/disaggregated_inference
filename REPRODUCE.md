@@ -28,7 +28,7 @@ Check with `ibv_devinfo -d <dev>` (port ACTIVE, active_mtu 4096) and `show_gids`
 Different device names, IPs or GID index: pass `--dev/--gid/--host` to the binaries and `SPARK=user@host` to the scripts.
 Ports used: 18515 (Phase 1), 18600 (data), 18601 (Phase 2 control), 18700 (inference control).
 
-### Software (exact versions; full `pip freeze` of both environments in `env/`)
+### Software (exact versions; full `pip freeze` of every environment in `env/`)
 
 | | Node A | Node B |
 |---|---|---|
@@ -37,6 +37,7 @@ Ports used: 18515 (Phase 1), 18600 (data), 18601 (Phase 2 control), 18700 (infer
 | Python env | anaconda base: Python 3.13.5, torch 2.10.0+cu128, vLLM 0.18.0, transformers 4.57.6 | conda env `vllm`: Python 3.12.13, torch 2.10.0+cu130, vLLM 0.19.0, transformers 5.5.0, flashinfer 0.6.6 |
 | RDMA | rdma-core 50.0 runtime; headers/perftest from `scripts/setup_third_party.sh` | rdma-core 50.0 + `libibverbs-dev`, `perftest` 24.01 (system) |
 | Extra | — | `accelerate 1.13.0` in `third_party/pylib` (HF reference only) |
+| Stock-vLLM env (§5) | conda env `vllm035`: Python 3.12.16, vLLM 0.35.0, torch 2.14.0+cu130, NCCL 2.30.7, Ray 2.61.0 | same, conda env `vllm035` |
 
 Only stateless vLLM kernels are used (`fused_experts`, FA2 varlen, `_custom_ops`), which is why the two vLLM
 versions interoperate. The model is `Qwen/Qwen3-30B-A3B-Instruct-2507` @ `0d7cf23991f47feeb3a57ecb4c9cee8ea4a17bfe`, BF16.
@@ -130,6 +131,38 @@ ssh $SPARK "cd ~/disaggregated_Inf && $SPARK_PY benchmarks/decode_slice_profile.
 | vLLM 0.19.0 on node B | 292 / 706 / 1381 | 31.5 / 32.9 / 34.8 |
 | split L18 (C2048; C4096 at 8K) | 252 / 670 / 1193 | 32.3 / 34.5 / 37.2 |
 | pp L18 (C2048; C4096 at 8K) | 251 / 660 / 1171 | 25.8 / 28.0 / 30.3 |
+
+### Stock vLLM 0.35.0, pipeline parallel across both nodes via Ray (report §4.5)
+
+Uses separate conda envs named `vllm035`, so the environments above are untouched. Full freezes are in `env/*_vllm035_pip_freeze.txt`.
+
+```bash
+# both nodes: Python 3.12, vLLM 0.35.0 (pulls torch 2.14.0+cu130, NCCL 2.30.7), Ray 2.61.0
+conda create -y -n vllm035 python=3.12 && ~/<conda>/envs/vllm035/bin/pip install vllm==0.35.0 "ray[default]==2.61.0"
+# Ray token auth: generate on the 3090 Ti, copy to the Spark (secret; not in git)
+~/anaconda3/envs/vllm035/bin/ray get-auth-token --generate
+ssh $SPARK 'mkdir -p ~/.ray && chmod 700 ~/.ray'; scp -p ~/.ray/auth_token $SPARK:.ray/auth_token
+# same model path on both nodes. Spark: a symlink to the full model
+ssh $SPARK 'mkdir -p ~/models && ln -sfn ~/disaggregated_Inf/model ~/models/Qwen3-30B-A3B-Instruct-2507'
+# 3090 Ti: symlinks to the local shards + an index trimmed to them (vLLM refuses an index naming absent shards)
+SRC=$PWD/weights/Qwen3-30B-A3B-Instruct-2507; D=~/models/Qwen3-30B-A3B-Instruct-2507; mkdir -p $D
+for f in $SRC/*; do [ "$(basename $f)" = model.safetensors.index.json ] || ln -sfn $f $D/; done
+python -c "import json,os;s='$SRC';i=json.load(open(s+'/model.safetensors.index.json'));i['weight_map']={k:v for k,v in i['weight_map'].items() if os.path.exists(s+'/'+v)};json.dump(i,open('$D/model.safetensors.index.json','w'))"
+
+scripts/vllm_pp_serve.sh head                                     # 3090 Ti
+ssh $SPARK 'cd ~/disaggregated_Inf && scripts/vllm_pp_serve.sh worker'
+nohup scripts/vllm_pp_serve.sh serve > logs/vllm_ray_pp.log 2>&1 &   # ready after ~1 min (first start: ~7 min of JIT on the Spark)
+python benchmarks/vllm_server_bench.py http://10.10.10.1:8000 results/prompts/prompts.json results/vllm035_ray_pp_L16.csv vllm0.35_ray_pp_L16
+kill %1; scripts/vllm_pp_serve.sh stop; ssh $SPARK 'cd ~/disaggregated_Inf && scripts/vllm_pp_serve.sh stop'
+```
+
+The Spark-only vLLM 0.35 server used for comparison:
+- Run `vllm serve ~/models/Qwen3-30B-A3B-Instruct-2507 --served-model-name qwen3moe --dtype bfloat16 --max-model-len 8448 --no-enable-prefix-caching --max-num-seqs 4 --seed 42 --max-num-batched-tokens 8448 --gpu-memory-utilization 0.5 --attention-backend FLASHINFER --host 10.10.10.2` with `MAX_JOBS=6`.
+- Point the same client at `http://10.10.10.2:8000`.
+
+Expected medians:
+- PP L16: TTFT 250 / 682 / 1354 ms, TPOT 24.6 / 25.7 / 27.1 ms.
+- Spark only: TTFT 308 / 730 / 1410 ms, TPOT 30.8 / 32.2 / 34.0 ms.
 
 ## 6. What will and will not match exactly
 

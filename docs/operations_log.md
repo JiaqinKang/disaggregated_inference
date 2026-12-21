@@ -70,3 +70,72 @@ python inference/integration/test_protocol.py      # overwrote results/protocol_
 ```
 
 Decode server on the Spark stopped at the end of this follow-up.
+
+## Follow-up 2026-12-21: stock vLLM 0.35.0 with pipeline parallelism across both nodes
+
+Goal: run the same layer split with unmodified vLLM (latest release, 0.35.0, published 2026-12-08) and compare.
+Existing environments untouched; new conda envs `vllm035` on both nodes (Python 3.12).
+
+```bash
+conda create -y -n vllm035 python=3.12; ~/anaconda3/envs/vllm035/bin/pip install vllm==0.35.0           # 3090 Ti
+ssh spark '~/miniconda3/bin/conda create -y -n vllm035 python=3.12; ~/miniconda3/envs/vllm035/bin/pip install vllm==0.35.0'
+# both: vllm 0.35.0, torch 2.14.0+cu130, NCCL 2.30.7 (verified with a bf16 matmul on each GPU)
+# model path ~/models/Qwen3-30B-A3B-Instruct-2507 on both (Spark: symlink; 3090 Ti: symlinks + trimmed index, REPRODUCE.md)
+~/anaconda3/envs/vllm035/bin/pip install py-spy   # unusable without ptrace rights; stacks taken via faulthandler instead
+```
+
+Problems hit, in order (all resolved with launch flags; no vLLM code changed):
+1. Uncapped FlashInfer JIT build of `fused_moe_120` (dozens of nvcc/cicc) + `gpu_memory_utilization 0.75`
+   exhausted the Spark's unified 121 GB; sshd stopped answering for ~3 min. Killed my processes by PID once
+   reachable. Fix: `MAX_JOBS=6`, Spark util 0.5; a watchdog killed vLLM if Spark available RAM < 10 GB.
+2. vLLM's index check: "Weight files referenced in index but missing" on the 3090 Ti (7 of 16 shards).
+   Fix: trimmed index listing only local shards (rank 0 needs 7,075 tensors, all present).
+3. `cudaErrorUnsupportedPtxVersion` in `_vllm_fa2_C.varlen_fwd` on GB10: the wheel is built with CUDA 13.2 and
+   FA2 carries only sm_80 SASS; driver 580.196.07 (CUDA 13.0) cannot JIT 13.2 PTX. Driver not changed (spec).
+   Fix: `--attention-backend FLASHINFER` (JIT with the Spark's own nvcc 13.0).
+4. Startup deadlock: sm121 ran a FlashInfer autotune (dummy forward runs) that sm86 skipped.
+   Fix: `--moe-backend triton --disable-flashinfer-autotune` on both ranks.
+5. 3090 Ti memory: util 0.97 -> CUDA OOM committing KV; 0.95 -> 0.20 GiB KV < 0.29 GiB needed for 8448 tokens;
+   1.0 (extensible KV) -> "0 blocks fit". Fix: `--kv-cache-memory 360000000` (9,728 tokens).
+6. Startup deadlock: with `--kv-cache-memory` on rank 0 only, rank 1 kept the extensible KV cache and waited in
+   `_min_across_ranks` all_reduce (gpu_worker.py:1021, found via a faulthandler SIGUSR1 dump).
+   Fix: `--kv-cache-memory` on both ranks (Spark 2 GB).
+7. First request OOM on the 3090 Ti with 2048-token chunks (activations not profiled when KV size is fixed).
+   Fix: `--max-num-batched-tokens 1024`.
+
+NCCL confirmed `NET/IB` on mlx5_0 / rocep1s0f0, GID 5, `GDR 0`.
+
+```bash
+scripts/vllm_pp_serve.sh 1   # Spark (headless), then on the 3090 Ti:
+scripts/vllm_pp_serve.sh 0
+python benchmarks/vllm_server_bench.py http://10.10.10.1:8000 results/prompts/prompts.json results/vllm035_pp_L18.csv vllm0.35_pp_L18_C1024
+# Spark-only 0.35 server (flags in REPRODUCE.md), then:
+python benchmarks/vllm_server_bench.py http://10.10.10.2:8000 results/prompts/prompts.json results/vllm035_spark_only.csv vllm0.35_spark_only
+```
+
+Results in docs/performance_report.md §4.5. All vLLM 0.35 processes on both nodes stopped at the end.
+
+### Follow-up: same experiment launched through Ray, with root-cause fixes (2026-12-21)
+
+```bash
+pip install "ray[default]==2.61.0"        # into both vllm035 envs; torch/vLLM unchanged
+ray get-auth-token --generate             # Ray 2.61 requires token auth; token copied to the Spark's ~/.ray (600)
+scripts/vllm_pp_serve.sh head | worker | serve | stop     # rewritten for Ray
+```
+
+- vLLM copies `NCCL_*`/`VLLM_*` from the Ray head to all workers (vllm/ray/ray_env.py), so per-node NIC values
+  would be wrong on the Spark. Root fix: device lists valid on both nodes (`NCCL_IB_HCA==mlx5_0:1,rocep1s0f0:1`,
+  `NCCL_SOCKET_IFNAME=enp12s0f0np0,enp1s0f0np0`); node IPs come from `ray start --node-ip-address`; GLOO_SOCKET_IFNAME
+  (not copied) set per raylet. NCCL log confirmed each node picked its own device (mlx5_0 / rocep1s0f0, RoCE).
+- With one command line for both ranks, the mp-only deadlock from a one-sided `--kv-cache-memory` cannot occur;
+  all memory flags were dropped (vLLM defaults, extensible KV cache on both ranks).
+- L18 and L17 then fail cleanly: vLLM keeps KV_CACHE_MARGIN_FLOOR_BYTES = 1 GiB plus the activation peak
+  (0.47 GiB) free (vllm/v1/worker/extensible_kv_cache.py: measure_kv_cache_bytes). L17: 1.52 GiB free after warmup
+  -> 32 blocks (0.07 GiB) < 0.27 GiB needed. L16: 2.68 GiB free -> 39,936 KV tokens. L16 adopted.
+- Ray L16 vs mp L16 (same flags): within 0.5 %, identical tokens.
+- Remaining workaround flags and their root fixes (not applied): FLASHINFER attention <- Spark driver supporting
+  CUDA 13.2 (driver change, spec requires a proposal first); triton MoE + no FlashInfer autotune <- upstream vLLM fix
+  for per-arch autotune decisions under PP.
+
+Results: results/vllm035_ray_pp_L16.csv, results/vllm035_mp_pp_L16.csv (report §4.5). Ray stopped and all vLLM
+processes ended on both nodes.
