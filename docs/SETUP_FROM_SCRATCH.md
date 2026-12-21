@@ -66,18 +66,18 @@ flowchart TD
 |---|---|---|
 | Machine | AMD Ryzen 9 3950X, ASUS ROG Crosshair VIII Hero (X570), 32 GB DDR4 | NVIDIA DGX Spark |
 | GPU | NVIDIA GeForce RTX 3090 Ti, 24 GB | GB10 (Blackwell, SM 12.1), 128 GB unified memory |
-| NIC | NVIDIA (Mellanox) **ConnectX-5 Ex**, 100 GbE, **dual-port QSFP28**, PCIe 4.0 x16 card (PSID `MT_0000000013`); exact part number: `<fill in>`¹ | **ConnectX-7**, built in (QSFP ports on the back) |
+| NIC | NVIDIA (Mellanox) **ConnectX-5 Ex EN, part number `MCX516A-CDAT`**: 100 GbE, dual-port QSFP28, PCIe 4.0 x16 card (PSID `MT_0000000013`) | **ConnectX-7**, built in (QSFP ports on the back) |
 | Disk | ≥ 40 GB free for 7 of 16 checkpoint shards + envs | ≥ 80 GB free for the full checkpoint (57 GB) + envs |
 
 | Link | |
 |---|---|
-| Cable | **100 GbE QSFP28 passive copper DAC** (direct attach copper), one cable, no switch; exact model/length: `<fill in>`¹ |
+| Cable | **100 GbE QSFP28 passive copper DAC, 1 m**: Mellanox, vendor part number `01FT719` (a Lenovo FRU number for a Mellanox QSFP28 DAC). One cable, no switch |
 | Verified as | `ethtool`: `Speed: 100000Mb/s`, `Port: Direct Attach Copper`, both ends |
 | Internet / ssh | each node also on the normal home LAN; **all cluster traffic uses the 100 GbE link** |
 
-¹ These need root to read. Run once and paste the output here:
-`sudo ethtool -m enp12s0f0np0 | grep -E "Vendor (name|PN)|Length"` (cable) and
-`sudo lspci -vv -s 0c:00.0 | grep -E "Product Name|\[PN\]"` (NIC).
+Read them on your own machine with `sudo ethtool -m <NODE_A_IF> | grep -E "Vendor (name|PN)|Length"` (cable) and
+`sudo lspci -vv -s <NIC PCI address> | grep -E "Product Name|\[PN\]"` (NIC). Any 100 GbE QSFP28 DAC should work; the
+one above is what was used.
 
 Why the ConnectX-5 works with the Spark: both are NVIDIA/Mellanox NICs, both use the in-kernel `mlx5` driver, and the
 ConnectX-7 accepts a 100 G QSFP28 cable in its port. The link comes up at 100 Gb/s with no configuration.

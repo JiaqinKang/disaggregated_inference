@@ -18,8 +18,8 @@ All commands below are run on node A from the repo root, after `source scripts/c
 |---|---|---|
 | Machine | Ryzen 9 3950X, ASUS ROG Crosshair VIII Hero (X570), 32 GB RAM (31.2 GiB usable) | NVIDIA DGX Spark (GB10, 121 GiB unified memory) |
 | GPU | RTX 3090 Ti 24 GiB, **PCIe Gen4 x8** (x8/x8 split with the NIC) | GB10, SM 12.1 |
-| NIC | ConnectX-5 Ex, fw 16.29.1016, Gen4 x8 | ConnectX-7 (integrated), fw 28.45.4028 |
-| Link | 100 GbE DAC, direct, no switch | |
+| NIC | ConnectX-5 Ex EN `MCX516A-CDAT`, fw 16.29.1016, Gen4 x8 | ConnectX-7 (integrated), fw 28.45.4028 |
+| Link | 100 GbE QSFP28 passive DAC, 1 m (Mellanox, PN `01FT719`), direct, no switch | |
 
 ### Network (nothing in this repo changes it; see `docs/rdma_setup.md` §1)
 

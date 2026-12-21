@@ -6,7 +6,7 @@
 |---|---|---|
 | RDMA device / port | `mlx5_0` / 1 | `rocep1s0f0` / 1 |
 | netdev / IP | `enp12s0f0np0` 10.10.10.1/24 | `enp1s0f0np0` 10.10.10.2/24 |
-| Link | 100 GbE DAC, direct, no switch | same |
+| Link | 100 GbE QSFP28 passive DAC, 1 m (Mellanox, PN `01FT719`), direct, no switch | same |
 | MTU (Ethernet / RoCE path) | 9000 / 4096 | 9000 / 4096 |
 | GID index (RoCEv2, IPv4-mapped) | **5** = `::ffff:10.10.10.1` | **5** = `::ffff:10.10.10.2` |
 | Flow control | 802.3x global pause RX/TX on, no PFC/ECN | same |

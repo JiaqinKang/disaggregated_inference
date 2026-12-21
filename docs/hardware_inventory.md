@@ -17,7 +17,7 @@ Collected 2026-12-20. Raw output: `results/phase0/inventory_3090ti.txt`, `result
 | Host RAM | **32 GB** installed, 31.2 GiB usable (25 GiB available), 8 GiB swap | 121 GiB unified (114 GiB available), 15 GiB swap |
 | GPU memory free | ~24 GiB, of which ~0.5 GiB is used by Xorg/GNOME (the GPU drives the display) | shared with the CPU, no separate VRAM |
 | Disk free | 84 GiB of 444 GiB (`/`, Intel 660p NVMe) | 311 GiB of 3.7 TiB |
-| NIC | ConnectX-5 Ex (MT28800, PSID MT_0000000013), dual port | ConnectX-7 (MT2910, PSID NVD0000000087), integrated |
+| NIC | ConnectX-5 Ex EN `MCX516A-CDAT` (MT28800, PSID MT_0000000013), dual-port 100 GbE QSFP28 | ConnectX-7 (MT2910, PSID NVD0000000087), integrated |
 | NIC firmware | 16.29.1016 | 28.45.4028 |
 | RDMA driver | in-kernel mlx5_core/mlx5_ib (no MLNX_OFED), rdma-core 50.0 libs | in-kernel mlx5_core/mlx5_ib, rdma-core 50.0 |
 | RDMA userspace | `libibverbs1` and `ibverbs-providers` only: **no `libibverbs-dev`, `perftest` or `ibverbs-utils`** | full: `libibverbs-dev`, `librdmacm-dev`, `perftest` 24.01, `ibverbs-utils` |
