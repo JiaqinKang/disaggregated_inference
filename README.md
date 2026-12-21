@@ -8,7 +8,7 @@ The model is `Qwen/Qwen3-30B-A3B-Instruct-2507` @ `0d7cf239…`. Weights and KV 
 
 ## Architecture in one paragraph
 
-The BF16 model (56.9 GiB) doesn't fit on the 3090 Ti host (24 GiB VRAM + 31 GiB RAM), so true PD disaggregation is impossible there.
+The BF16 model (56.9 GiB) doesn't fit on the 3090 Ti host (24 GiB VRAM + 32 GB RAM), so true PD disaggregation is impossible there.
 Instead, the RTX 3090 Ti prefills **layers 0–17** chunk by chunk. For each chunk it packs that chunk's **BF16 KV for layers 0–17 plus the layer-18 input hidden state**, then streams it GPU → pinned host → **RDMA WRITE** (100 GbE RoCEv2, no GPUDirect) → pinned host → GB10, overlapped with computing the next chunk.
 The DGX Spark finishes layers 18–47 of the prefill and then **decodes by itself**. This is a layer-split prefill with KV hand-off, explicitly *not* conventional PD; see [docs/architecture.md](docs/architecture.md).
 
@@ -79,7 +79,10 @@ Total time for 128 tokens (1K / 4K / 8K):
 | [docs/model_deployment.md](docs/model_deployment.md) | pinned versions, feasibility of options A–D, framework decision, unsupported configurations |
 | [docs/performance_report.md](docs/performance_report.md) | all measurements, optimization log, correctness, limitations, reproduction commands |
 | [docs/operations_log.md](docs/operations_log.md) | every change made on both machines, and how to undo it |
+| [docs/SETUP_FROM_SCRATCH.md](docs/SETUP_FROM_SCRATCH.md) | **start here**: build the two-node setup from nothing, step by step with checks and diagrams |
 | [REPRODUCE.md](REPRODUCE.md) | hardware/network/software prerequisites, setup, and the command behind every result file |
+| [config/cluster.env](config/cluster.env) | the only file with machine-specific values (IPs, NIC names, ssh alias, paths) |
+| [requirements/](requirements/) | `pip install -r` files for the vLLM 0.35 env on each node |
 | [env/](env/) | full `pip freeze` of each Python environment on each node (runtime/baseline envs and the `vllm035` envs) |
 
 ## Layout
@@ -94,6 +97,7 @@ inference/integration/
              prefill_worker.py   3090 Ti prefill node + client API
              decode_server.py    Spark decode node (scheduler, slots, timeouts, cancel)
              pdx.py              ctypes binding
+             cluster.py          reads config/cluster.env
              hf_reference.py validate_single.py validate_split.py test_protocol.py prompts.py
 benchmarks/  rdma_benchmark.py gpu_transfer_benchmark.py inference_benchmark.py concurrency_benchmark.py
              vllm_baseline.py vllm_server_bench.py decode_profile.py decode_slice_profile.py prefill_profile.py
@@ -101,8 +105,11 @@ benchmarks/  rdma_benchmark.py gpu_transfer_benchmark.py inference_benchmark.py 
 results/     benchmark_results.csv gpu_transfer.csv inference_results*.csv concurrency_results*.csv
              vllm_baseline.csv vllm035_*.csv protocol_tests.json validation_*.json reference/ prompts/ phase0/
              performance_report.md
-scripts/     phase0_discovery.sh sync_spark.sh spark_bg.sh setup_third_party.sh fetch_model.py
+config/      cluster.env         the only machine-specific file (IPs, NICs, ssh alias, paths)
+requirements/ node_a_vllm035.txt node_b_vllm035.txt              pip install -r, one per node
+scripts/     cluster.sh          loads config/cluster.env; on_b runs a command on node B
              vllm_pp_serve.sh    stock vLLM 0.35 PP over Ray: head | worker | serve | stop
+             prepare_vllm_model.py fetch_model.py sync_spark.sh spark_bg.sh setup_third_party.sh phase0_discovery.sh
 env/         3090ti_pip_freeze.txt spark_pip_freeze.txt 3090ti_vllm035_pip_freeze.txt spark_vllm035_pip_freeze.txt
 third_party/ (not in git) sysroot/ RDMA headers + perftest, data/ WikiText-2 — scripts/setup_third_party.sh
 weights/     (not in git) checkpoint shards for the 3090 Ti — scripts/fetch_model.py --node prefill
@@ -110,25 +117,31 @@ weights/     (not in git) checkpoint shards for the 3090 Ti — scripts/fetch_mo
 
 ## Quick start
 
-First-time setup (dependencies, pinned model download, build on both nodes) is in [REPRODUCE.md](REPRODUCE.md) §1.
+**New here? Follow [docs/SETUP_FROM_SCRATCH.md](docs/SETUP_FROM_SCRATCH.md).** It covers parts list, cabling, IP
+addresses, OS/driver versions, Python envs from `requirements/`, the model, and the first request, with a check
+after every step.
 
-**Stock vLLM, pipeline parallel (recommended for serving).** One-time env, token and model-path setup is in [REPRODUCE.md](REPRODUCE.md) §5, "Stock vLLM 0.35.0".
+Every machine-specific value lives in [config/cluster.env](config/cluster.env): IPs, NIC names, ssh alias, paths.
+Edit that file only, then `source scripts/cluster.sh` in each shell.
 
-```bash
-scripts/vllm_pp_serve.sh head                                            # 3090 Ti
-ssh $SPARK 'cd ~/disaggregated_Inf && scripts/vllm_pp_serve.sh worker'   # Spark
-scripts/vllm_pp_serve.sh serve                                           # OpenAI API on http://10.10.10.1:8000
-```
-
-**Our runtime: split / pp, with the RDMA KV transport.**
+**Stock vLLM 0.35, pipeline parallel across both nodes (recommended):**
 
 ```bash
-export SPARK=spark SPARK_PY='~/miniconda3/envs/vllm/bin/python'
-make && ./scripts/sync_spark.sh && ssh $SPARK 'cd ~/disaggregated_Inf && make'
-./scripts/spark_bg.sh decode_server 28800 $SPARK_PY -u \
-    inference/integration/decode_server.py --model model --max-seqs 4 --pp-L 18   # wait for "ready" (~6 min load)
-python3 inference/integration/prefill_worker.py --prompt p4k --C 2048 --verify
-python3 inference/integration/prefill_worker.py --prompt p4k --C 2048 --mode pp   # pipelined decode
+source scripts/cluster.sh
+scripts/vllm_pp_serve.sh head                     # node A: Ray head
+on_b "scripts/vllm_pp_serve.sh worker"            # node B joins
+scripts/vllm_pp_serve.sh serve                    # OpenAI API on http://$NODE_A_IP:8000/v1, model "qwen3moe"
 ```
 
-The full reproduction list is in [REPRODUCE.md](REPRODUCE.md).
+**Our runtime (split / pp, with the custom RDMA KV transport):**
+
+```bash
+source scripts/cluster.sh
+make && ./scripts/sync_spark.sh && on_b make
+./scripts/spark_bg.sh decode_server 28800 $NODE_B_PY -u \
+    inference/integration/decode_server.py --model $NODE_B_WEIGHTS --max-seqs 4 --pp-L 18   # wait for "ready" (~6 min)
+$NODE_A_PY inference/integration/prefill_worker.py --prompt p4k --C 2048 --verify
+$NODE_A_PY inference/integration/prefill_worker.py --prompt p4k --C 2048 --mode pp         # pipelined decode
+```
+
+The command behind every result file is in [REPRODUCE.md](REPRODUCE.md).

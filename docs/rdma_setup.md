@@ -40,7 +40,7 @@ Proposed, but **not done** (needs your sudo): `sudo apt install libibverbs-dev l
 
 ```bash
 ping 10.10.10.2                                   # 0.145 ms RTT
-ssh spark 'ib_write_bw -d rocep1s0f0 -x 5 -F --report_gbits -a' &
+ssh spark 'ib_write_bw -d rocep1s0f0 -x 5 -F --report_gbits -a' &      # spark = NODE_B_SSH (config/cluster.env)
 LD_LIBRARY_PATH=third_party/sysroot/usr/lib/x86_64-linux-gnu \
   third_party/sysroot/usr/bin/ib_write_bw -d mlx5_0 -x 5 -F --report_gbits -a 10.10.10.2   # 98.04 Gb/s
 ```

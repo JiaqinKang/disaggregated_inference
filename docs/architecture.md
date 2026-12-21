@@ -11,7 +11,7 @@
 | KV produced remotely | all layers | layers 0–17 (37.5 % of the KV), plus the layer-18 input hidden state |
 | Decode on one node, no per-token network hop | yes | **yes**: the Spark decodes all 48 layers |
 
-Why: the BF16 weights are 56.9 GiB, while the 3090 Ti host has 24 GiB VRAM + 31 GiB RAM in total (see `model_deployment.md`). Precision was never changed.
+Why: the BF16 weights are 56.9 GiB, while the 3090 Ti host has 24 GiB VRAM + 32 GB RAM in total (see `model_deployment.md`). Precision was never changed.
 
 ## 2. Data path
 

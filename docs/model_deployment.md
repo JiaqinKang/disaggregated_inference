@@ -16,7 +16,7 @@
 
 | Option | Verdict | Evidence |
 |---|---|---|
-| A. Full BF16 model on the 3090 Ti host, with CPU offload | **Infeasible.** 24 GiB VRAM + 31 GiB RAM < 56.9 GiB of weights; offload would need about 37 GiB of pinned host RAM. NVMe paging would take > 20 s per prefill (estimate). | `hardware_inventory.md` |
+| A. Full BF16 model on the 3090 Ti host, with CPU offload | **Infeasible.** 24 GiB VRAM + 32 GB RAM < 56.9 GiB of weights; offload would need about 37 GiB of pinned host RAM. NVMe paging would take > 20 s per prefill (estimate). | `hardware_inventory.md` |
 | B. Heterogeneous placement: layers 0–17 BF16 on the 3090 Ti, full model on the Spark | **Implemented.** 21.47 GiB of weights on the 3090 Ti, peak 21.96 GiB during an 8K prefill | Phase 3 sizing run |
 | C. vLLM pipeline parallelism across both nodes | Not used. Both nodes would join every decode step (not PD); it needs one identical vLLM/NCCL stack across x86 cu128 and aarch64 cu130, and the installed versions differ. | — |
 | D. True PD with weights streamed from the Spark | Not implemented. The floor is about 3 s per prefill (37 GiB at 12 GB/s), worse than Spark single-node (1.35 s at 8K) | arithmetic from measured bandwidths |

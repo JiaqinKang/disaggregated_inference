@@ -11,8 +11,10 @@ usage: python benchmarks/rdma_benchmark.py [--qps 1 2 4] [--qd 16] [--skip-perft
 import argparse, csv, os, re, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SPARK = os.environ.get("SPARK", "spark")
-SPARK_IP = os.environ.get("SPARK_IP", "10.10.10.2")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "inference", "integration"))
+from cluster import CFG  # noqa: E402  (config/cluster.env)
+SPARK, SPARK_IP, REPO_B = CFG["NODE_B_SSH"], CFG["NODE_B_IP"], CFG["NODE_B_REPO"]
+DEV_A, DEV_B, GID = CFG["NODE_A_RDMA_DEV"], CFG["NODE_B_RDMA_DEV"], CFG["RDMA_GID"]
 SIZES = ["64K", "256K", "1M", "4M", "16M", "64M", "256M"]
 SYSROOT = os.path.join(ROOT, "third_party/sysroot/usr")
 OUT = os.path.join(ROOT, "results/benchmark_results.csv")
@@ -46,7 +48,7 @@ def append(rows):
 
 def run_ours(qps, qd):
     spark("pkill -f build/aarch64/receiver; true")
-    spark("cd ~/disaggregated_Inf && (timeout 600 build/aarch64/receiver --dev rocep1s0f0 --gid 5 --port 18515 "
+    spark(f"cd {REPO_B} && (timeout 600 build/aarch64/receiver --dev {DEV_B} --gid {GID} --port 18515 "
           "--bytes 256M --once > /tmp/pd_recv.log 2>&1 &)")
     time.sleep(1.0)
     tmp = os.path.join(ROOT, "results/phase1/_tmp.csv")
@@ -78,10 +80,10 @@ def run_perftest(qps):
                "checksum_ok": ""}
         iters = max(50, min(5000, (8 << 30) // n))
         spark("pkill ib_write_bw; true")
-        spark(f"(timeout 120 ib_write_bw -d rocep1s0f0 -x 5 -F --report_gbits -s {n} -n {iters} -q {qps} "
+        spark(f"(timeout 120 ib_write_bw -d {DEV_B} -x {GID} -F --report_gbits -s {n} -n {iters} -q {qps} "
               f"> /tmp/pd_ibw.log 2>&1 &)")
         time.sleep(1.0)
-        p = sh(f"{SYSROOT}/bin/ib_write_bw -d mlx5_0 -x 5 -F --report_gbits -s {n} -n {iters} -q {qps} "
+        p = sh(f"{SYSROOT}/bin/ib_write_bw -d {DEV_A} -x {GID} -F --report_gbits -s {n} -n {iters} -q {qps} "
                f"{SPARK_IP}", env=env)
         m = re.search(rf"^\s*{n}\s+\d+\s+([\d.]+)\s+([\d.]+)", p.stdout, re.M)
         if m:
@@ -90,9 +92,9 @@ def run_perftest(qps):
         time.sleep(0.5)
         lat_iters = max(20, min(1000, (2 << 30) // n))
         spark("pkill ib_write_lat; true")
-        spark(f"(timeout 120 ib_write_lat -d rocep1s0f0 -x 5 -F -s {n} -n {lat_iters} > /tmp/pd_ibl.log 2>&1 &)")
+        spark(f"(timeout 120 ib_write_lat -d {DEV_B} -x {GID} -F -s {n} -n {lat_iters} > /tmp/pd_ibl.log 2>&1 &)")
         time.sleep(1.0)
-        p = sh(f"{SYSROOT}/bin/ib_write_lat -d mlx5_0 -x 5 -F -s {n} -n {lat_iters} {SPARK_IP}", env=env)
+        p = sh(f"{SYSROOT}/bin/ib_write_lat -d {DEV_A} -x {GID} -F -s {n} -n {lat_iters} {SPARK_IP}", env=env)
         # columns: #bytes #iterations t_min t_max t_typical t_avg t_stdev 99% 99.9%  (one-way = RTT/2)
         m = re.search(rf"^\s*{n}\s+\d+\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)",
                       p.stdout, re.M)

@@ -14,6 +14,9 @@ usage: python benchmarks/gpu_transfer_benchmark.py [--iters 5] [--quick]
 """
 import argparse, csv, io, os, subprocess, sys, time
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "inference", "integration"))
+from cluster import CFG  # noqa: E402  (config/cluster.env)
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "results/gpu_transfer.csv")
 
@@ -23,7 +26,7 @@ def run(cmd, **kw):
 
 
 def start_receiver():
-    run(f"{ROOT}/scripts/spark_bg.sh gpu_rdma_receiver 1800 build/aarch64/gpu_rdma_receiver --arena 1G")
+    run(f"{ROOT}/scripts/spark_bg.sh gpu_rdma_receiver 1800 build/aarch64/gpu_rdma_receiver --arena 1G --dev {CFG['NODE_B_RDMA_DEV']} --gid {CFG['RDMA_GID']}")
     time.sleep(2.5)
 
 
@@ -31,7 +34,7 @@ def one(label, sizes, chunk, slots, qps, iters, extra=""):
     tmp = os.path.join(ROOT, "results/_gpu_tmp.csv")
     if os.path.exists(tmp):
         os.remove(tmp)
-    p = run(f"timeout 600 {ROOT}/build/x86_64/gpu_rdma_sender --host 10.10.10.2 --sizes {sizes} --chunk {chunk} "
+    p = run(f"timeout 600 {ROOT}/build/x86_64/gpu_rdma_sender --host {CFG['NODE_B_IP']} --dev {CFG['NODE_A_RDMA_DEV']} --gid {CFG['RDMA_GID']} --sizes {sizes} --chunk {chunk} "
             f"--slots {slots} --qps {qps} --iters {iters} --label {label} --csv {tmp} {extra}")
     sys.stderr.write(p.stderr)
     if p.returncode != 0:

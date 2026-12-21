@@ -139,3 +139,19 @@ scripts/vllm_pp_serve.sh head | worker | serve | stop     # rewritten for Ray
 
 Results: results/vllm035_ray_pp_L16.csv, results/vllm035_mp_pp_L16.csv (report §4.5). Ray stopped and all vLLM
 processes ended on both nodes.
+
+## Follow-up 2026-12-21: single config file, from-scratch guide, privacy cleanup
+
+- `config/cluster.env` now holds every machine-specific value. Scripts read it through `scripts/cluster.sh`, and
+  Python reads it through `inference/integration/cluster.py`. Node B is reached through the ssh alias `spark`: a
+  `Host spark` block was appended to `~/.ssh/config` on node A (remove that block to undo).
+- `scripts/prepare_vllm_model.py` replaces the manual symlink/index steps. It removes an old symlink at
+  VLLM_MODEL_PATH without touching its target, and refuses a real directory or the weights directory itself.
+  An earlier draft would have followed node B's existing symlink and overwritten the real shards; it was never run
+  on node B.
+- `scripts/cluster.sh`: an already-set variable no longer makes `set -e` scripts exit when the config is sourced twice.
+- `requirements/node_{a,b}_vllm035.txt`: exact freezes of the vLLM 0.35 envs (py-spy dropped). Both resolve with
+  `pip install --dry-run`.
+- Removed the user name, hostnames, LAN/Tailscale addresses and a private project path from all files.
+- Verified end to end with the config-driven scripts: Ray head + worker, `vllm serve`, a chat request answered,
+  then everything stopped on both nodes.

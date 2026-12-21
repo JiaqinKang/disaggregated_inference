@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Phase 0 discovery: read-only inventory of the local node.
 # Usage:  ./scripts/phase0_discovery.sh > results/phase0/inventory_$(hostname).txt
-# Run on the Spark with:  ssh spark 'bash -s' < scripts/phase0_discovery.sh
+# Run on node B with:  ssh spark 'bash -s' < scripts/phase0_discovery.sh   (spark = NODE_B_SSH in config/cluster.env)
 # Changes nothing on the system.
 set -u
 sec() { echo; echo "===== $* ====="; }

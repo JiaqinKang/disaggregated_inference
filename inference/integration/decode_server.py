@@ -23,6 +23,7 @@ import torch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pdx  # noqa: E402
+from cluster import CFG  # noqa: E402  (config/cluster.env)
 from protocol import JsonConn, LAYOUT, bytes_per_token, tag, chunks  # noqa: E402
 from qwen3moe_rt import Qwen3MoeRT  # noqa: E402
 
@@ -345,7 +346,7 @@ def main():
     ap.add_argument("--max-L", type=int, default=24)
     ap.add_argument("--ctrl-port", type=int, default=18700)
     ap.add_argument("--data-port", type=int, default=18600)
-    ap.add_argument("--dev", default="rocep1s0f0")
+    ap.add_argument("--dev", default=CFG["NODE_B_RDMA_DEV"])
     ap.add_argument("--gid", type=int, default=5)
     ap.add_argument("--first-chunk-timeout-s", type=float, default=15.0)
     ap.add_argument("--chunk-timeout-s", type=float, default=10.0)

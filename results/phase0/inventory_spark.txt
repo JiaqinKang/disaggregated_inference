@@ -138,13 +138,13 @@ bus-info: 0002:01:00.1
 RX:		on
 TX:		on
 lo               UNKNOWN        127.0.0.1/8 ::1/128 
-enP7s7           UP             <LAN address redacted> 
+enP7s7           UP             <LAN address redacted>
 enp1s0f0np0      UP             10.10.10.2/24 fe80::10cb:662a:5e5a:7dd9/64 
 enp1s0f1np1      DOWN           
 enP2p1s0f0np0    UP             
 enP2p1s0f1np1    DOWN           
 wlP9s9           DOWN           
-tailscale0       UNKNOWN        <redacted> 
+tailscale0       UNKNOWN        <redacted>
 br-bf6a88631cd7  UP             172.18.0.1/16 fe80::e85b:6eff:fe4e:5bb2/64 
 docker0          DOWN           172.17.0.1/16 fe80::54f3:59ff:fe67:f554/64 
 vethc4d5462@if2  UP             fe80::a405:d7ff:fe02:6dc9/64 

@@ -23,6 +23,7 @@ import torch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pdx  # noqa: E402
+from cluster import CFG  # noqa: E402  (config/cluster.env)
 from protocol import JsonConn, LAYOUT, bytes_per_token, tag, chunks  # noqa: E402
 
 _ids = itertools.count(1)
@@ -34,7 +35,7 @@ class RequestFailed(RuntimeError):
 
 
 class PrefillClient:
-    def __init__(self, model_dir, L=18, C=1024, host="10.10.10.2", ctrl_port=18700, data_port=18600,
+    def __init__(self, model_dir, L=18, C=1024, host=CFG["NODE_B_IP"], ctrl_port=18700, data_port=18600,
                  slot_bytes=4 << 20, nslots=3, nqps=1, load_model=True, max_len=8448, pp_decode=False):
         self.L, self.C, self.host = L, C, host
         self.pp_decode = pp_decode and load_model

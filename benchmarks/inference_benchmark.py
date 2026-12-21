@@ -19,7 +19,8 @@ import argparse, csv, json, os, statistics, subprocess, sys, threading, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "inference/integration"))
-SPARK = os.environ.get("SPARK", "spark")
+from cluster import CFG  # noqa: E402  (config/cluster.env)
+SPARK = CFG["NODE_B_SSH"]
 
 
 class Sampler:

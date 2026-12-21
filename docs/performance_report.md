@@ -12,7 +12,7 @@ Raw data is in `results/`. Every number below can be regenerated with the comman
 | Are RDMA WRITEs verified? | Yes. Every size is checksummed. Host-memory runs: 7/7 OK. GPU pipeline runs: 255/255 OK. |
 | Does GPU→pinned→RDMA→pinned→GPU work? | Yes. 768 MiB lands in 71.5 ms end to end, an effective **11.3 GB/s** (92 % of wire). |
 | Is synchronization correct? | Yes. The negative test (an H2D copy issued before RDMA completion) produces a checksum mismatch. The synchronized path always matches. |
-| Is BF16 deployment feasible? | Only as a **layer split**. The 3090 Ti host can't hold the BF16 model (24 + 31 GiB < 56.9 GiB). |
+| Is BF16 deployment feasible? | Only as a **layer split**. The 3090 Ti host can't hold the BF16 model (24 GiB VRAM + 32 GB RAM < 56.9 GiB). |
 | Do prefill and decode run on their designated nodes? | Prefill of layers 0–17 runs on the 3090 Ti. Layers 18–47 of prefill and **all** decode run on the Spark. |
 | Do tokens match a single-node reference? | Split vs HF transformers: **128/128 exact** on 1K and 4K. 8K and 256 diverge at BF16 near-ties (§6). |
 | Does it beat the best single node? | TTFT is lower by **5–14 %** than vLLM 0.19.0 on the Spark only. TPOT is 2–6 % higher (our decode kernels), so total latency for 128 tokens is 1–3 % **higher** than vLLM's. |
@@ -224,7 +224,7 @@ The **single-node reference** is HF transformers 5.5.0 `Qwen3MoeForCausalLM`, BF
 
 ## 7. Limitations (honest list)
 
-1. **This isn't conventional PD disaggregation.** The 3090 Ti runs only 18 of 48 layers of prefill. The Spark finishes prefill (layers 18–47) and then decodes. It's forced by memory: 24 GiB VRAM + 31 GiB RAM < 56.9 GiB of BF16 weights.
+1. **This isn't conventional PD disaggregation.** The 3090 Ti runs only 18 of 48 layers of prefill. The Spark finishes prefill (layers 18–47) and then decodes. It's forced by memory: 24 GiB VRAM + 32 GB RAM < 56.9 GiB of BF16 weights.
 2. **The TTFT benefit is bounded** by the Spark's 30/48 share of the prefill work. Moving more layers needs more VRAM on the prefill node, and CPU offload doesn't fit in RAM.
 3. **Decode runs only on the Spark.** TPOT is 2–6 % worse than vLLM's (fused kernels but plain-PyTorch attention, separate q/k/v GEMMs). Total request latency for 128 tokens is therefore slightly worse than vLLM's (+1 % at 1K, +3 % at 4K/8K for C=2048; +2 % at 8K for C=4096). The split pays off when TTFT matters or when prefill load competes with decode.
 4. **Batched decode scales poorly** (MoE expert fan-out plus per-sequence attention). Requests are capped at 4 concurrent sequences and 8448 tokens.

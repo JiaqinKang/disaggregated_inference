@@ -2,6 +2,10 @@
 import ctypes as C
 import os
 import platform
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cluster import CFG  # noqa: E402  (config/cluster.env)
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _lib = C.CDLL(os.path.join(_ROOT, "build", platform.machine(), "libpdx.so"))
@@ -45,7 +49,7 @@ def _err():
 class Sender:
     """GPU -> pinned staging ring -> RDMA WRITE_WITH_IMM into the receiver's arena."""
 
-    def __init__(self, host, port=18600, dev="mlx5_0", gid=5, nqps=1, slot_bytes=4 << 20, nslots=3, max_outstanding=64):
+    def __init__(self, host, port=18600, dev=CFG["NODE_A_RDMA_DEV"], gid=int(CFG["RDMA_GID"]), nqps=1, slot_bytes=4 << 20, nslots=3, max_outstanding=64):
         self.h = _lib.pdx_sender_create(dev.encode(), gid, host.encode(), port, nqps, slot_bytes, nslots, max_outstanding, 0)
         if not self.h:
             raise PdxError(f"sender create: {_err()}")
@@ -81,7 +85,7 @@ class Sender:
 class Receiver:
     """Pinned+registered arena; tracks bytes landed per 32-bit IMM tag."""
 
-    def __init__(self, port=18600, dev="rocep1s0f0", gid=5, arena_bytes=1 << 30, recv_per_qp=512):
+    def __init__(self, port=18600, dev=CFG["NODE_B_RDMA_DEV"], gid=int(CFG["RDMA_GID"]), arena_bytes=1 << 30, recv_per_qp=512):
         self.h = _lib.pdx_receiver_create(dev.encode(), gid, port, arena_bytes, recv_per_qp)
         if not self.h:
             raise PdxError(f"receiver create: {_err()}")

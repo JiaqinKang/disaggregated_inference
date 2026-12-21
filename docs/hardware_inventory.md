@@ -14,7 +14,7 @@ Collected 2026-12-20. Raw output: `results/phase0/inventory_3090ti.txt`, `result
 | GPU | RTX 3090 Ti, GA102, SM 8.6, 24 GiB GDDR6X | GB10 Blackwell, SM 12.1, unified memory |
 | GPU driver | 580.159.03 (CUDA 13.0 driver API) | 580.196.07 (CUDA 13.0 driver API) |
 | CUDA toolkit | 12.8 (`/usr/local/cuda-12.8`, `nvcc` not on PATH) | 13.0 (V13.0.88) |
-| Host RAM | **31 GiB** (25 GiB available), 8 GiB swap | 121 GiB unified (114 GiB available), 15 GiB swap |
+| Host RAM | **32 GB** installed, 31.2 GiB usable (25 GiB available), 8 GiB swap | 121 GiB unified (114 GiB available), 15 GiB swap |
 | GPU memory free | ~24 GiB, of which ~0.5 GiB is used by Xorg/GNOME (the GPU drives the display) | shared with the CPU, no separate VRAM |
 | Disk free | 84 GiB of 444 GiB (`/`, Intel 660p NVMe) | 311 GiB of 3.7 TiB |
 | NIC | ConnectX-5 Ex (MT28800, PSID MT_0000000013), dual port | ConnectX-7 (MT2910, PSID NVD0000000087), integrated |
@@ -46,7 +46,7 @@ The GB10 GPU (`000f:01:00.0`) uses unified memory, and pinned copies run at **~5
 ## 3. Network topology
 
 ```
-Node A (x86_64)                                      Node B (aarch64)
+Node A (x86_64)                                             Node B (aarch64)
 RTX 3090 Ti ─PCIe4 x8─ DRAM ─PCIe4 x8─ CX-5 Ex port0                CX-7 port0 ─PCIe5 x4─ LPDDR5x ─ GB10
                                   enp12s0f0np0 / mlx5_0  ══ 100GbE DAC (direct, no switch) ══  enp1s0f0np0 / rocep1s0f0
                                   10.10.10.1/24, MTU 9000                                      10.10.10.2/24, MTU 9000

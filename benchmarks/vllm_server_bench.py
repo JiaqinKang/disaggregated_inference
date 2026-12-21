@@ -8,7 +8,8 @@ benchmarks/vllm_baseline.py: same token-id prompts, greedy, ignore_eos, 128 new 
 Also records streamed first-token latency and the mean inter-token gap of a streamed 128-token request,
 and saves the greedy tokens (agreement vs results/vllm_baseline_tokens.json is printed).
 
-usage: python benchmarks/vllm_server_bench.py http://10.10.10.1:8000 results/prompts/prompts.json out.csv [config_name]
+usage: python3 benchmarks/vllm_server_bench.py http://$NODE_A_IP:8000 results/prompts/prompts.json out.csv [config_name]
+       (after `source scripts/cluster.sh`, which loads config/cluster.env)
 """
 import csv, json, os, sys, time, urllib.request
 

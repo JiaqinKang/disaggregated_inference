@@ -91,7 +91,7 @@ RX:		on
 TX:		on
 lo               UNKNOWN        127.0.0.1/8 ::1/128 
 enp5s0           DOWN           
-enp7s0           UP             <LAN address redacted> 
+enp7s0           UP             <LAN address redacted>
 enp12s0f0np0     UP             10.10.10.1/24 fe80::5b7d:7c23:b25d:8f65/64 
 enp12s0f1np1     DOWN           
 docker0          DOWN           172.17.0.1/16 fe80::b45d:b1ff:febd:1f49/64 

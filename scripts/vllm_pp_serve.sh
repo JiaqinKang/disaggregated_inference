@@ -8,8 +8,9 @@
 #   3090$  scripts/vllm_pp_serve.sh serve     # one vllm serve for both nodes (Ctrl-C / kill to stop)
 #   both:  scripts/vllm_pp_serve.sh stop      # ray stop
 #
+# All machine-specific values (IPs, NIC and RDMA device names, env paths, model path) come from config/cluster.env.
 # Ray needs the same token on both nodes: `ray get-auth-token --generate` on the head, then copy
-# ~/.ray/auth_token to the Spark (mode 600). Not stored in this repo.
+# ~/.ray/auth_token to node B (mode 600). Not stored in this repo. See docs/SETUP_FROM_SCRATCH.md.
 #
 # Network: Ray copies every NCCL_* / VLLM_* variable from the head to all workers, so NIC settings must be valid on
 # both nodes. Each list below names both nodes' devices; every node matches only its own.
@@ -27,27 +28,28 @@
 #                                   Root fix: an upstream vLLM change so the decision is the same on all ranks.
 # GPUDirect RDMA is explicitly off (spec: the Spark has no GPUDirect), so NCCL stages through host memory.
 set -euo pipefail
+source "$(dirname "$0")/cluster.sh"
 ROLE=${1:?head|worker|serve|stop}
 L=${L:-16}
-MODEL=${MODEL:-$HOME/models/Qwen3-30B-A3B-Instruct-2507}
-if [ -x "$HOME/anaconda3/envs/vllm035/bin/vllm" ]; then BIN=$HOME/anaconda3/envs/vllm035/bin; else BIN=$HOME/miniconda3/envs/vllm035/bin; fi
-BIN=${VLLM_ENV_BIN:-$BIN}
-HEAD_IP=10.10.10.1
+MODEL=$(expand_home "$VLLM_MODEL_PATH")
+case "$(hostname -I)" in
+  *"$NODE_A_IP"*) NODE_IP=$NODE_A_IP; export GLOO_SOCKET_IFNAME=$NODE_A_IF; BIN=$(expand_home "$NODE_A_VLLM035_BIN") ;;
+  *"$NODE_B_IP"*) NODE_IP=$NODE_B_IP; export GLOO_SOCKET_IFNAME=$NODE_B_IF; BIN=$(expand_home "$NODE_B_VLLM035_BIN") ;;
+  *) echo "this host has neither $NODE_A_IP nor $NODE_B_IP (config/cluster.env)" >&2; exit 1 ;;
+esac
 
-export NCCL_IB_HCA="=mlx5_0:1,rocep1s0f0:1"                 # 3090 Ti CX-5 port 1, Spark CX-7 port 1
-export NCCL_SOCKET_IFNAME=enp12s0f0np0,enp1s0f0np0
+export NCCL_IB_HCA="=$NODE_A_RDMA_DEV:1,$NODE_B_RDMA_DEV:1"   # port 1 of each node's NIC
+export NCCL_SOCKET_IFNAME="$NODE_A_IF,$NODE_B_IF"
+export NCCL_IB_GID_INDEX=$RDMA_GID
 export NCCL_NET_GDR_LEVEL=LOC NCCL_DMABUF_ENABLE=0
 export NCCL_DEBUG=${NCCL_DEBUG:-INFO} NCCL_DEBUG_SUBSYS=INIT,NET
-export MAX_JOBS=${MAX_JOBS:-6}   # FlashInfer JIT builds on the Spark: uncapped, they exhausted its unified 121 GB once
-# GLOO_SOCKET_IFNAME is not copied by Ray: set per node in the raylet environment.
-case "$(hostname -I)" in *10.10.10.1*) export GLOO_SOCKET_IFNAME=enp12s0f0np0 NODE_IP=10.10.10.1 ;;
-                         *10.10.10.2*) export GLOO_SOCKET_IFNAME=enp1s0f0np0 NODE_IP=10.10.10.2 ;; esac
+export MAX_JOBS=${MAX_JOBS:-6}   # FlashInfer JIT builds on node B: uncapped, they exhausted its unified 121 GB once
 # 4 GB object store: Ray's default (30 % of RAM) would come out of the Spark's unified GPU memory.
 RAY_ARGS=(--node-ip-address="$NODE_IP" --num-gpus=1 --object-store-memory=4000000000 --disable-usage-stats)
 
 case "$ROLE" in
   head)   exec "$BIN/ray" start --head --port=6379 "${RAY_ARGS[@]}" ;;
-  worker) exec "$BIN/ray" start --address=$HEAD_IP:6379 "${RAY_ARGS[@]}" ;;
+  worker) exec "$BIN/ray" start --address="$NODE_A_IP:6379" "${RAY_ARGS[@]}" ;;
   stop)   exec "$BIN/ray" stop ;;
   serve)
     export VLLM_PP_LAYER_PARTITION="$L,$((48 - L))"
