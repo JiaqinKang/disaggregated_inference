@@ -55,6 +55,23 @@ faster** at every prompt length, while TTFT improves 1.23x at 1K but only 1.07x 
   3–7 % *slower* than vLLM 0.19's.
 - All figures are single-request. Throughput with concurrent requests has not been measured for vLLM PP.
 
+## Reusing KV: prefix caching (no extra machine needed)
+
+With vLLM's automatic prefix caching on (`PREFIX_CACHE=1`), a request whose beginning was seen before reuses that KV
+and computes only the new tokens. Results for vLLM 0.35 PP (L=16); TTFT medians, batch 1
+([docs/performance_report.md](docs/performance_report.md) §4.6):
+
+| scenario | cache off | **cache on** | speed-up |
+|---|---|---|---|
+| same 8K prompt sent again | 1440 ms | **91 ms** | 15.8x |
+| new question on a shared 8K context (coding agent) | 1352–1359 ms | **156–166 ms** | 8–9x |
+| multi-turn chat, turns 2–6 (4.3K–5.1K context) | 839–912 ms | **122–137 ms** | 6–7x |
+| first request (cache miss) | 762–1442 ms | same, within 1.2 % | — |
+
+- Cache hits on PP are 16–23 % faster than Spark-only.
+- PP's cache holds 50,176 tokens, limited by the 3090 Ti (about six 8K contexts). Spark-only holds 130,048.
+- Spilling KV into node B's free memory (e.g. NVIDIA Dynamo's KVBM) would raise PP's capacity. That is not tested yet.
+
 ## Conclusion: which to use
 
 - **For serving, use stock vLLM 0.35 with pipeline parallelism.**
@@ -117,15 +134,16 @@ inference/integration/
              cluster.py          reads config/cluster.env
              hf_reference.py validate_single.py validate_split.py test_protocol.py prompts.py
 benchmarks/  rdma_benchmark.py gpu_transfer_benchmark.py inference_benchmark.py concurrency_benchmark.py
-             vllm_baseline.py vllm_server_bench.py decode_profile.py decode_slice_profile.py prefill_profile.py
+             vllm_baseline.py vllm_server_bench.py prefix_cache_bench.py decode_profile.py decode_slice_profile.py prefill_profile.py
              phase0_copy_bw.py probes/
 results/     benchmark_results.csv gpu_transfer.csv inference_results*.csv concurrency_results*.csv
-             vllm_baseline.csv vllm035_*.csv protocol_tests.json validation_*.json reference/ prompts/ phase0/
+             vllm_baseline.csv vllm035_*.csv prefix_cache_*.csv protocol_tests.json validation_*.json reference/ prompts/ phase0/
              performance_report.md
 config/      cluster.env         the only machine-specific file (IPs, NICs, ssh alias, paths)
 requirements/ node_a_vllm035.txt node_b_vllm035.txt              pip install -r, one per node
 scripts/     cluster.sh          loads config/cluster.env; on_b runs a command on node B
-             vllm_pp_serve.sh    stock vLLM 0.35 PP over Ray: head | worker | serve | stop
+             vllm_pp_serve.sh    stock vLLM 0.35 PP over Ray: head | worker | serve | stop (PREFIX_CACHE=1 option)
+             vllm_single_serve.sh  stock vLLM 0.35 on node B only (comparison)
              prepare_vllm_model.py fetch_model.py sync_spark.sh spark_bg.sh setup_third_party.sh phase0_discovery.sh
 env/         3090ti_pip_freeze.txt spark_pip_freeze.txt 3090ti_vllm035_pip_freeze.txt spark_vllm035_pip_freeze.txt
 third_party/ (not in git) sysroot/ RDMA headers + perftest, data/ WikiText-2 — scripts/setup_third_party.sh
@@ -148,6 +166,7 @@ source scripts/cluster.sh
 scripts/vllm_pp_serve.sh head                     # node A: Ray head
 on_b "scripts/vllm_pp_serve.sh worker"            # node B joins
 scripts/vllm_pp_serve.sh serve                    # OpenAI API on http://$NODE_A_IP:8000/v1, model "qwen3moe"
+                                                  # PREFIX_CACHE=1 scripts/vllm_pp_serve.sh serve: reuse KV across requests
 ```
 
 **Our runtime (split / pp, with the custom RDMA KV transport):**

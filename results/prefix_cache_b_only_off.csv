@@ -1,0 +1,49 @@
+config,scenario,rep,step,prompt_tokens,ttft_ms,cached_tokens,note
+b_only_cache_off,repeat,0,p1k_cold,1040,326.7,,
+b_only_cache_off,repeat,0,p1k_warm,1040,326.0,,
+b_only_cache_off,repeat,0,p4k_cold,4112,734.6,,
+b_only_cache_off,repeat,0,p4k_warm,4112,738.7,,
+b_only_cache_off,repeat,0,p8k_cold,8208,1472.8,,
+b_only_cache_off,repeat,0,p8k_warm,8208,1406.1,,
+b_only_cache_off,shared,0,q0,8144,1410.2,,cold
+b_only_cache_off,shared,0,q1,8144,1409.6,,shared 8K
+b_only_cache_off,shared,0,q2,8144,1415.4,,shared 8K
+b_only_cache_off,shared,0,q3,8144,1413.2,,shared 8K
+b_only_cache_off,multiturn,0,turn0,4112,730.8,,
+b_only_cache_off,multiturn,0,turn1,4304,756.2,,
+b_only_cache_off,multiturn,0,turn2,4496,792.7,,
+b_only_cache_off,multiturn,0,turn3,4688,817.8,,
+b_only_cache_off,multiturn,0,turn4,4880,835.6,,
+b_only_cache_off,multiturn,0,turn5,5072,878.0,,
+b_only_cache_off,repeat,1,p1k_cold,1040,327.4,,
+b_only_cache_off,repeat,1,p1k_warm,1040,330.6,,
+b_only_cache_off,repeat,1,p4k_cold,4112,736.6,,
+b_only_cache_off,repeat,1,p4k_warm,4112,737.0,,
+b_only_cache_off,repeat,1,p8k_cold,8208,1414.2,,
+b_only_cache_off,repeat,1,p8k_warm,8208,1411.2,,
+b_only_cache_off,shared,1,q0,8144,1423.2,,cold
+b_only_cache_off,shared,1,q1,8144,1423.1,,shared 8K
+b_only_cache_off,shared,1,q2,8144,1424.4,,shared 8K
+b_only_cache_off,shared,1,q3,8144,1419.3,,shared 8K
+b_only_cache_off,multiturn,1,turn0,4112,733.9,,
+b_only_cache_off,multiturn,1,turn1,4304,762.3,,
+b_only_cache_off,multiturn,1,turn2,4496,797.7,,
+b_only_cache_off,multiturn,1,turn3,4688,819.1,,
+b_only_cache_off,multiturn,1,turn4,4880,841.3,,
+b_only_cache_off,multiturn,1,turn5,5072,879.8,,
+b_only_cache_off,repeat,2,p1k_cold,1040,327.9,,
+b_only_cache_off,repeat,2,p1k_warm,1040,326.9,,
+b_only_cache_off,repeat,2,p4k_cold,4112,741.9,,
+b_only_cache_off,repeat,2,p4k_warm,4112,738.2,,
+b_only_cache_off,repeat,2,p8k_cold,8208,1418.2,,
+b_only_cache_off,repeat,2,p8k_warm,8208,1416.1,,
+b_only_cache_off,shared,2,q0,8144,1443.8,,cold
+b_only_cache_off,shared,2,q1,8144,1414.4,,shared 8K
+b_only_cache_off,shared,2,q2,8144,1436.1,,shared 8K
+b_only_cache_off,shared,2,q3,8144,1413.9,,shared 8K
+b_only_cache_off,multiturn,2,turn0,4112,735.7,,
+b_only_cache_off,multiturn,2,turn1,4304,758.4,,
+b_only_cache_off,multiturn,2,turn2,4496,796.5,,
+b_only_cache_off,multiturn,2,turn3,4688,824.9,,
+b_only_cache_off,multiturn,2,turn4,4880,844.1,,
+b_only_cache_off,multiturn,2,turn5,5072,883.8,,

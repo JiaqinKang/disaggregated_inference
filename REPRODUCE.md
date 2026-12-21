@@ -163,6 +163,32 @@ Expected medians:
 - PP L16: TTFT 250 / 682 / 1354 ms, TPOT 24.6 / 25.7 / 27.1 ms.
 - Spark only: TTFT 308 / 730 / 1410 ms, TPOT 30.8 / 32.2 / 34.0 ms.
 
+### Prefix caching (report §4.6)
+
+Four server configurations, each measured with the same client. Start the PP pair as above (`head` / `worker`), then:
+
+```bash
+source scripts/cluster.sh
+PREFIX_CACHE=0 nohup scripts/vllm_pp_serve.sh serve > logs/pc_pp_off.log 2>&1 &     # wait for "Application startup complete"
+$A_VLLM_PY benchmarks/prefix_cache_bench.py http://$NODE_A_IP:8000 results/prompts/prompts.json results/prefix_cache_pp_off.csv pp_L16_cache_off
+kill %1; sleep 15
+PREFIX_CACHE=1 nohup scripts/vllm_pp_serve.sh serve > logs/pc_pp_on.log 2>&1 &
+$A_VLLM_PY benchmarks/prefix_cache_bench.py http://$NODE_A_IP:8000 results/prompts/prompts.json results/prefix_cache_pp_on.csv pp_L16_cache_on
+kill %1; scripts/vllm_pp_serve.sh stop; on_b "scripts/vllm_pp_serve.sh stop"
+
+# node B only. spark_bg.sh restarts the server under the same name; wait for "Application startup complete"
+# in /tmp/pd_vllm_single.log on node B
+./scripts/spark_bg.sh vllm_single 7200 env PREFIX_CACHE=0 scripts/vllm_single_serve.sh
+$A_VLLM_PY benchmarks/prefix_cache_bench.py http://$NODE_B_IP:8000 results/prompts/prompts.json results/prefix_cache_b_only_off.csv b_only_cache_off --ref results/vllm035_spark_only_tokens.json
+./scripts/spark_bg.sh vllm_single 7200 env PREFIX_CACHE=1 scripts/vllm_single_serve.sh
+$A_VLLM_PY benchmarks/prefix_cache_bench.py http://$NODE_B_IP:8000 results/prompts/prompts.json results/prefix_cache_b_only_on.csv b_only_cache_on --ref results/vllm035_spark_only_tokens.json
+on_b "pkill -f -- 'vllm_single_serv[e]'"                                              # stop
+```
+
+Expected (PP, cache on): 2nd send of 8K ≈ 91 ms, shared-8K questions ≈ 160 ms, multi-turn ≈ 130 ms. Cold requests are
+the same as with the cache off. Start the node B server with `spark_bg.sh`, not a plain `ssh ... &`: a plain
+backgrounded ssh launch hung the ssh session, and that server instance ran slow (see `docs/operations_log.md`).
+
 ## 6. What will and will not match exactly
 
 - **Timings** reproduced within a few % across sessions; first runs after a server start include JIT/graph

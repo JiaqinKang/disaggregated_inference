@@ -1,0 +1,24 @@
+{
+ "config": "b_only_cache_on",
+ "reps": 3,
+ "p4k_warm_agree_prefix_vs_ref": 48,
+ "divergence_logprob_margin": 0.0,
+ "median_ttft_ms": {
+  "repeat:p1k_cold": 322.8,
+  "repeat:p1k_warm": 108.6,
+  "repeat:p4k_cold": 737.4,
+  "repeat:p4k_warm": 113.2,
+  "repeat:p8k_cold": 1402.4,
+  "repeat:p8k_warm": 116.6,
+  "shared:q0": 1402.8,
+  "shared:q1": 207.4,
+  "shared:q2": 195.5,
+  "shared:q3": 205.4,
+  "multiturn:turn0": 732.2,
+  "multiturn:turn1": 175.3,
+  "multiturn:turn2": 165.0,
+  "multiturn:turn3": 154.0,
+  "multiturn:turn4": 160.2,
+  "multiturn:turn5": 172.2
+ }
+}

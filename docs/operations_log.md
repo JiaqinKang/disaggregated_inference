@@ -155,3 +155,32 @@ processes ended on both nodes.
 - Removed the user name, hostnames, LAN/Tailscale addresses and a private project path from all files.
 - Verified end to end with the config-driven scripts: Ray head + worker, `vllm serve`, a chat request answered,
   then everything stopped on both nodes.
+
+## Follow-up 2026-12-21: prefix caching (KV reuse) measured, report §4.6
+
+Plan: measure KV reuse with vLLM's own prefix cache before adding any KV tier/machine. 4 configs × 3 scenarios
+(repeat, shared 8K context, multi-turn).
+
+Changes:
+- `scripts/vllm_pp_serve.sh`: `PREFIX_CACHE=1` → `--enable-prefix-caching --enable-prompt-tokens-details`
+  (default unchanged: `--no-enable-prefix-caching`).
+- `scripts/vllm_single_serve.sh` (new): node-B-only vLLM 0.35 with the same switch. `GPU_UTIL` default 0.6: at 0.5,
+  startup failed in this session ("0.77 GiB KV cache is needed … available 0.09 GiB").
+- `benchmarks/prefix_cache_bench.py` (new).
+
+Runs: PP cache off → `results/prefix_cache_pp_off.csv`, PP cache on → `_pp_on`, node B only cache off → `_b_only_off`,
+node B only cache on → `_b_only_on`. Commands are in REPRODUCE.md, "Prefix caching".
+
+Issues found and fixed during the work:
+1. The first draft of the benchmark reused one random salt across scenarios, so the "cold" first requests of the
+   shared and multi-turn scenarios were already cached (q0 = 167 ms instead of ~1.36 s). Fixed with one salt per
+   (scenario, rep). A and B were rerun, and the first results were discarded.
+2. Node-B-only, cache-off run 1 was launched with a plain `ssh … setsid nohup … &`. That ssh session hung, and the
+   server instance it started measured 1K TTFT at ~1045 ms (p4k/p8k ~5 % slow too). Replaying the same request on a
+   server started with `scripts/spark_bg.sh` gave 326 ms, and a length sweep (512–4112 tokens) was normal. The run was
+   discarded and redone on the clean server, and node B servers are now always started with `spark_bg.sh`. Root cause
+   of the slow instance: not determined.
+3. Divergences with the cache on (PP step 103, node B only step 48) have top-1/top-2 logprob margin 0.0 (exact ties).
+   The benchmark now reports this margin.
+
+All servers on both nodes and the Ray cluster were stopped at the end.

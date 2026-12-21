@@ -16,6 +16,7 @@ Raw data is in `results/`. Every number below can be regenerated with the comman
 | Do prefill and decode run on their designated nodes? | Prefill of layers 0–17 runs on the 3090 Ti. Layers 18–47 of prefill and **all** decode run on the Spark. |
 | Do tokens match a single-node reference? | Split vs HF transformers: **128/128 exact** on 1K and 4K. 8K and 256 diverge at BF16 near-ties (§6). |
 | Does it beat the best single node? | TTFT is lower by **5–14 %** than vLLM 0.19.0 on the Spark only. TPOT is 2–6 % higher (our decode kernels), so total latency for 128 tokens is 1–3 % **higher** than vLLM's. |
+| Does reusing KV help? | Yes, by a lot. With vLLM's prefix caching on, a repeated 8K context is served in **91 ms instead of 1432 ms**, and multi-turn turns in 122–137 ms instead of 839–912 ms (§4.6). |
 | Can stock vLLM do the split? | Yes. vLLM 0.35.0 pipeline parallel over Ray puts 16 layers on the 3090 Ti and 32 on the Spark. It is the fastest configuration measured: **1.21–1.27x** vLLM on the Spark only for 128 tokens, and 4–7 % faster than our pp (§4.5). |
 
 ## 2. Network baseline (Phase 1) — host memory, RDMA WRITE, 1 RC QP, qd 16
@@ -190,6 +191,64 @@ superseded by L16.
 - **Limits:**
   - The setup (x86 + aarch64, SM 8.6 + SM 12.1, mixed memory sizes) is not one vLLM tests.
   - The PP split is fixed at launch.
+
+### 4.6 Prefix caching: reusing KV across requests (added 2026-12-21)
+
+Question: how much does reusing KV help, before any extra "KV machine"? vLLM's automatic prefix caching keeps
+the KV of earlier prompts in free GPU KV blocks and reuses the longest matching prefix
+(`PREFIX_CACHE=1 scripts/vllm_pp_serve.sh serve`, or `scripts/vllm_single_serve.sh` for the Spark only). All other
+benchmarks in this report run with it **off**.
+
+Client: `benchmarks/prefix_cache_bench.py`, batch 1, greedy. TTFT is the wall time of a non-streamed `max_tokens=1`
+completion. Each (scenario, rep) starts with its own 16 random tokens (seed 42 + 10·rep + scenario), so its first request
+is guaranteed to miss the cache. Three scenarios:
+- **repeat:** the same prompt twice.
+- **shared:** a fixed 8000-token context followed by four different 128-token questions, like a coding agent
+  re-sending the same files.
+- **multi-turn:** a 4K opening context, then 6 turns. Each turn adds the previous 128-token answer and a new
+  64-token user message.
+
+`cached` is what the server reported in `usage.prompt_tokens_details.cached_tokens`. Values are medians of 3 reps,
+TTFT in ms:
+
+| request | prompt tokens | cached (cache on) | PP cache off | **PP cache on** | Spark only, cache off | Spark only, cache on |
+|---|---|---|---|---|---|---|
+| repeat 1K, 1st send (cold) | 1040 | 0 | 264 | **266** | 327 | 323 |
+| repeat 1K, 2nd send | 1040 | 1024 | 267 | **84** | 327 | 109 |
+| repeat 4K, 1st send (cold) | 4112 | 0 | 768 | **765** | 737 | 737 |
+| repeat 4K, 2nd send | 4112 | 4096 | 767 | **89** | 738 | 113 |
+| repeat 8K, 1st send (cold) | 8208 | 0 | 1442 | **1432** | 1418 | 1402 |
+| repeat 8K, 2nd send | 8208 | 8192 | 1440 | **91** | 1411 | 117 |
+| shared 8K context, question 1 (cold) | 8144 | 0 | 1355 | **1358** | 1423 | 1403 |
+| shared 8K context, question 2 | 8144 | 8000 | 1357 | **166** | 1414 | 207 |
+| shared 8K context, question 3 | 8144 | 8000 | 1359 | **156** | 1424 | 196 |
+| shared 8K context, question 4 | 8144 | 8000 | 1352 | **164** | 1414 | 205 |
+| multi-turn, turn 1 (cold) | 4112 | 0 | 759 | **762** | 734 | 732 |
+| multi-turn, turn 2 | 4304 | 4224 | 839 | **137** | 758 | 175 |
+| multi-turn, turn 3 | 4496 | 4416 | 859 | **128** | 796 | 165 |
+| multi-turn, turn 4 | 4688 | 4608 | 873 | **122** | 819 | 154 |
+| multi-turn, turn 5 | 4880 | 4800 | 897 | **135** | 841 | 160 |
+| multi-turn, turn 6 | 5072 | 4992 | 912 | **133** | 880 | 172 |
+
+Files: `results/prefix_cache_{pp_off,pp_on,b_only_off,b_only_on}.csv` and `*_summary.json`.
+
+- **Cache hits cut TTFT 3–16x.** On PP, the second send of an 8K prompt drops from 1432 to 91 ms (15.7x). A new
+  question on a shared 8K context drops from 1355 to 156–166 ms (8–9x). Multi-turn turns 2–6 drop from 839–912 to
+  122–137 ms (6–7x).
+- **Hits are served at about 84–91 ms whatever the context length.** The server only computes the new tokens
+  (16–128 here) plus one forward pass, so what remains is one PP step across both nodes plus HTTP.
+- **On cache hits, PP's TTFT is 16–23 % lower than Spark-only** (84–166 vs 109–207 ms). A hit is almost all decode-like
+  work, where the 3090 Ti's bandwidth helps (§4.5).
+- **On a cold miss, Spark-only is up to 4 % faster at 4K/8K** (737 vs 765 ms, 1402 vs 1432 ms). The single-node
+  server processes the whole prompt in one step (8448 batched tokens). PP uses vLLM's default 2048-token chunks.
+- **Capacity is the limit for PP.** The KV cache holds 50,176 tokens on PP (bounded by the 3090 Ti, about 6 cached 8K
+  contexts) vs 130,048 for Spark-only. Cached prefixes beyond that are evicted (LRU) and become misses again.
+  That is where a KV tier such as KVBM, offloading to node B's free memory, would add value. It is not tested.
+- **Correctness.** With the cache off, p4k matches the reference tokens 128/128 on both servers. With the cache on, the
+  first divergence is at step 103 (PP) and step 48 (Spark only). At both points the top-1/top-2 logprob margin is
+  **0.0**, an exact tie, so either token is a valid greedy choice. The cached and recomputed paths round
+  differently, as in §6.
+- **The cache costs nothing on cold requests.** Cold TTFT with the cache on is within 1.2 % of cache off.
 
 ## 5. Optimization log (Phase 5): each change measured before and after
 

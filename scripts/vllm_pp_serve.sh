@@ -31,6 +31,10 @@ set -euo pipefail
 source "$(dirname "$0")/cluster.sh"
 ROLE=${1:?head|worker|serve|stop}
 L=${L:-16}
+# PREFIX_CACHE=1 turns on vLLM's automatic prefix caching and reports cached prompt tokens in the API usage
+# (docs/performance_report.md §4.6). Default 0 = the configuration of all other benchmarks.
+if [ "${PREFIX_CACHE:-0}" = 1 ]; then CACHE_ARGS=(--enable-prefix-caching --enable-prompt-tokens-details)
+else CACHE_ARGS=(--no-enable-prefix-caching); fi
 MODEL=$(expand_home "$VLLM_MODEL_PATH")
 case "$(hostname -I)" in
   *"$NODE_A_IP"*) NODE_IP=$NODE_A_IP; export GLOO_SOCKET_IFNAME=$NODE_A_IF; BIN=$(expand_home "$NODE_A_VLLM035_BIN") ;;
@@ -55,7 +59,7 @@ case "$ROLE" in
     export VLLM_PP_LAYER_PARTITION="$L,$((48 - L))"
     exec "$BIN/vllm" serve "$MODEL" --served-model-name qwen3moe --dtype bfloat16 --max-model-len 8448 \
       --pipeline-parallel-size 2 --distributed-executor-backend ray \
-      --no-enable-prefix-caching --max-num-seqs 4 --seed 42 \
+      "${CACHE_ARGS[@]}" --max-num-seqs 4 --seed 42 \
       --attention-backend FLASHINFER --moe-backend triton --disable-flashinfer-autotune ${EXTRA:-} ;;
   *) echo "unknown role $ROLE" >&2; exit 2 ;;
 esac
