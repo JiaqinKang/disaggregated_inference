@@ -1,0 +1,191 @@
+
+===== host =====
+Linux node-b 7.0.0-1027-nvidia #28~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec  3 01:49:45 UTC 2 aarch64 aarch64 aarch64 GNU/Linux
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+DGX_NAME="DGX Spark"
+DGX_PRETTY_NAME="NVIDIA DGX Spark"
+DGX_SWBUILD_DATE="2025-09-10-13-50-03"
+DGX_SWBUILD_VERSION="7.2.3"
+DGX_COMMIT_ID="833b4a7"
+DGX_PLATFORM="DGX Server for KVM"
+DGX_SERIAL_NUMBER="<redacted>"
+
+DGX_OTA_VERSION="7.4.0"
+DGX_OTA_DATE="Sat Mar  7 13:00:57 GMT 2026"
+
+DGX_OTA_VERSION="7.5.0"
+DGX_OTA_DATE="Fri Apr  3 23:46:57 BST 2026"
+
+DGX_OTA_VERSION="7.6.0"
+DGX_OTA_DATE="Sun Oct  4 01:20:51 AM BST 2026"
+
+===== cpu =====
+Vendor ID:                               ARM
+Model name:                              Cortex-X925
+Socket(s):                               1
+Model name:                              Cortex-A725
+Socket(s):                               1
+NUMA node(s):                            1
+20
+
+===== memory =====
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi       6.6Gi        87Gi        20Mi        29Gi       115Gi
+Swap:           15Gi        57Mi        15Gi
+
+===== disk =====
+/dev/nvme0n1p2  3.7T  3.2T  311G  92% /
+
+===== gpu =====
+Sun Dec 20 21:41:45 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.196.07             Driver Version: 580.196.07     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GB10                    On  |   0000000F:01:00.0  On |                  N/A |
+| N/A   45C    P8              5W /  N/A  | Not Supported          |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|    0   N/A  N/A           58720      G   /usr/lib/xorg/Xorg                       68MiB |
+|    0   N/A  N/A           59125      G   /usr/bin/gnome-shell                    159MiB |
++-----------------------------------------------------------------------------------------+
+name, driver_version, memory.total [MiB], pcie.link.gen.current, pcie.link.width.current, pcie.link.gen.max, pcie.link.width.max
+NVIDIA GB10, 580.196.07, [N/A], 1, 1, 1, 16
+
+===== cuda =====
+Cuda compilation tools, release 13.0, V13.0.88
+Build cuda_13.0.r13.0/compiler.36424714_0
+cuda
+cuda-13
+cuda-13.0
+
+===== pci =====
+0000:00:00.0 PCI bridge: NVIDIA Corporation Device 22ce (rev 01)
+0000:01:00.0 Ethernet controller: Mellanox Technologies MT2910 Family [ConnectX-7]
+0000:01:00.1 Ethernet controller: Mellanox Technologies MT2910 Family [ConnectX-7]
+0002:00:00.0 PCI bridge: NVIDIA Corporation Device 22ce (rev 01)
+0002:01:00.0 Ethernet controller: Mellanox Technologies MT2910 Family [ConnectX-7]
+0002:01:00.1 Ethernet controller: Mellanox Technologies MT2910 Family [ConnectX-7]
+0004:00:00.0 PCI bridge: NVIDIA Corporation Device 22ce (rev 01)
+0007:00:00.0 PCI bridge: NVIDIA Corporation Device 22d0 (rev 01)
+0009:00:00.0 PCI bridge: NVIDIA Corporation Device 22d0 (rev 01)
+000f:00:00.0 PCI bridge: NVIDIA Corporation Device 22d1
+000f:01:00.0 VGA compatible controller: NVIDIA Corporation Device 2e12 (rev a1)
+0000:00:00.0 cur=32.0 GT/s PCIe x4 max=32.0 GT/s PCIe x4
+0000:01:00.0 cur=32.0 GT/s PCIe x4 max=32.0 GT/s PCIe x4
+0000:01:00.1 cur=32.0 GT/s PCIe x4 max=32.0 GT/s PCIe x4
+0002:00:00.0 cur=32.0 GT/s PCIe x4 max=32.0 GT/s PCIe x4
+0002:01:00.0 cur=32.0 GT/s PCIe x4 max=32.0 GT/s PCIe x4
+0002:01:00.1 cur=32.0 GT/s PCIe x4 max=32.0 GT/s PCIe x4
+0004:00:00.0 cur=32.0 GT/s PCIe x4 max=32.0 GT/s PCIe x4
+0007:00:00.0 cur=16.0 GT/s PCIe x1 max=16.0 GT/s PCIe x1
+0009:00:00.0 cur=5.0 GT/s PCIe x1 max=16.0 GT/s PCIe x1
+000f:00:00.0 cur=Unknown x0 max=32.0 GT/s PCIe x16
+000f:01:00.0 cur=2.5 GT/s PCIe x1 max=2.5 GT/s PCIe x16
+
+===== rdma_link =====
+link rocep1s0f0/1 state ACTIVE physical_state LINK_UP netdev enp1s0f0np0 
+link rocep1s0f1/1 state DOWN physical_state DISABLED netdev enp1s0f1np1 
+link roceP2p1s0f0/1 state ACTIVE physical_state LINK_UP netdev enP2p1s0f0np0 
+link roceP2p1s0f1/1 state DOWN physical_state DISABLED netdev enP2p1s0f1np1 
+
+===== ib_devices =====
+rocep1s0f0 fw=28.45.4028 board=NVD0000000087 state=4: ACTIVE rate=100 Gb/sec (4X EDR) link=Ethernet
+  gid[0]=fe80:0000:0000:0000:4ebb:47ff:fe7f:29cf IB/RoCE v1 enp1s0f0np0
+  gid[1]=fe80:0000:0000:0000:4ebb:47ff:fe7f:29cf RoCE v2 enp1s0f0np0
+  gid[2]=fe80:0000:0000:0000:10cb:662a:5e5a:7dd9 IB/RoCE v1 enp1s0f0np0
+  gid[3]=fe80:0000:0000:0000:10cb:662a:5e5a:7dd9 RoCE v2 enp1s0f0np0
+  gid[4]=0000:0000:0000:0000:0000:ffff:0a0a:0a02 IB/RoCE v1 enp1s0f0np0
+  gid[5]=0000:0000:0000:0000:0000:ffff:0a0a:0a02 RoCE v2 enp1s0f0np0
+rocep1s0f1 fw=28.45.4028 board=NVD0000000087 state=1: DOWN rate=40 Gb/sec (4X QDR) link=Ethernet
+  gid[0]=fe80:0000:0000:0000:4ebb:47ff:fe7f:29d0 IB/RoCE v1 enp1s0f1np1
+  gid[1]=fe80:0000:0000:0000:4ebb:47ff:fe7f:29d0 RoCE v2 enp1s0f1np1
+roceP2p1s0f0 fw=28.45.4028 board=NVD0000000087 state=4: ACTIVE rate=100 Gb/sec (4X EDR) link=Ethernet
+  gid[0]=fe80:0000:0000:0000:4ebb:47ff:fe7f:29d3 IB/RoCE v1 enP2p1s0f0np0
+  gid[1]=fe80:0000:0000:0000:4ebb:47ff:fe7f:29d3 RoCE v2 enP2p1s0f0np0
+roceP2p1s0f1 fw=28.45.4028 board=NVD0000000087 state=1: DOWN rate=40 Gb/sec (4X QDR) link=Ethernet
+  gid[0]=fe80:0000:0000:0000:4ebb:47ff:fe7f:29d4 IB/RoCE v1 enP2p1s0f1np1
+  gid[1]=fe80:0000:0000:0000:4ebb:47ff:fe7f:29d4 RoCE v2 enP2p1s0f1np1
+
+===== netdevs =====
+enp1s0f0np0 mtu=9000 speed=100000 oper=up
+firmware-version: 28.45.4028 (NVD0000000087)
+bus-info: 0000:01:00.0
+RX:		on
+TX:		on
+enp1s0f1np1 mtu=1500 speed=-1 oper=down
+firmware-version: 28.45.4028 (NVD0000000087)
+bus-info: 0000:01:00.1
+RX:		on
+TX:		on
+enP2p1s0f0np0 mtu=1500 speed=100000 oper=up
+firmware-version: 28.45.4028 (NVD0000000087)
+bus-info: 0002:01:00.0
+RX:		on
+TX:		on
+enP2p1s0f1np1 mtu=1500 speed=-1 oper=down
+firmware-version: 28.45.4028 (NVD0000000087)
+bus-info: 0002:01:00.1
+RX:		on
+TX:		on
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+enP7s7           UP             <LAN address redacted> 
+enp1s0f0np0      UP             10.10.10.2/24 fe80::10cb:662a:5e5a:7dd9/64 
+enp1s0f1np1      DOWN           
+enP2p1s0f0np0    UP             
+enP2p1s0f1np1    DOWN           
+wlP9s9           DOWN           
+tailscale0       UNKNOWN        <redacted> 
+br-bf6a88631cd7  UP             172.18.0.1/16 fe80::e85b:6eff:fe4e:5bb2/64 
+docker0          DOWN           172.17.0.1/16 fe80::54f3:59ff:fe67:f554/64 
+vethc4d5462@if2  UP             fe80::a405:d7ff:fe02:6dc9/64 
+
+===== modules =====
+rpcrdma               434176  0
+sunrpc                847872  2 rpcrdma
+rdma_ucm               40960  0
+rdma_cm               151552  3 rpcrdma,ib_iser,rdma_ucm
+iw_cm                  57344  1 rdma_cm
+ib_cm                 147456  2 rdma_cm,ib_ipoib
+mlx5_fwctl             16384  0
+fwctl                  24576  1 mlx5_fwctl
+mlx5_ib               532480  0
+ib_uverbs             212992  2 rdma_ucm,mlx5_ib
+macsec                 77824  1 mlx5_ib
+ib_core               565248  10 rdma_cm,ib_ipoib,rpcrdma,iw_cm,ib_iser,ib_umad,rdma_ucm,ib_uverbs,mlx5_ib,ib_cm
+mlx5_core            2871296  2 mlx5_fwctl,mlx5_ib
+mlxfw                  32768  1 mlx5_core
+psample                24576  1 mlx5_core
+tls                   167936  1 mlx5_core
+pci_hyperv_intf        12288  1 mlx5_core
+
+===== rdma_pkgs =====
+ibverbs-providers:arm64 50.0-2ubuntu0.2
+ibverbs-utils 50.0-2ubuntu0.2
+libibverbs-dev:arm64 50.0-2ubuntu0.2
+libibverbs1:arm64 50.0-2ubuntu0.2
+librdmacm-dev:arm64 50.0-2ubuntu0.2
+librdmacm1t64:arm64 50.0-2ubuntu0.2
+perftest 24.01.0+0.38-1build2
+rdma-core 50.0-2ubuntu0.2
+rdmacm-utils 50.0-2ubuntu0.2
+
+===== limits =====
+memlock: unlimited
+
+===== python =====
+python3:  
+~/miniconda3/envs/vllm/bin/python: 3.12.13 torch 2.10.0+cu130 13.0 vllm 0.19.0
+
+===== hf_cache =====
+models--nvidia--Qwen3-30B-A3B-NVFP4
+models--Qwen--Qwen3-30B-A3B

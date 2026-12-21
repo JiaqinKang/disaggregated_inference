@@ -1,0 +1,13 @@
+# Model weights: never committed — fetch with scripts/fetch_model.py (pinned revision)
+weights/
+/model
+# Build output: `make`
+build/
+# Downloaded dependencies: scripts/setup_third_party.sh
+third_party/
+# Run-time scratch
+results/_*
+logs/
+__pycache__/
+*.pyc
+.vscode/

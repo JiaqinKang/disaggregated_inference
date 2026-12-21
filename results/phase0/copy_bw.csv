@@ -1,0 +1,17 @@
+node,gpu,direction,size_mib,gbps_GBps,ms
+3090ti,RTX 3090 Ti (PCIe Gen4 x8),D2H,16,13.52,1.24
+3090ti,RTX 3090 Ti (PCIe Gen4 x8),H2D,16,13.42,1.25
+3090ti,RTX 3090 Ti (PCIe Gen4 x8),D2H,96,13.54,7.44
+3090ti,RTX 3090 Ti (PCIe Gen4 x8),H2D,96,13.43,7.49
+3090ti,RTX 3090 Ti (PCIe Gen4 x8),D2H,384,13.55,29.72
+3090ti,RTX 3090 Ti (PCIe Gen4 x8),H2D,384,13.45,29.94
+3090ti,RTX 3090 Ti (PCIe Gen4 x8),D2H,768,13.21,60.96
+3090ti,RTX 3090 Ti (PCIe Gen4 x8),H2D,768,13.45,59.86
+spark,GB10 (unified),D2H,16,58.07,0.29
+spark,GB10 (unified),H2D,16,58.97,0.28
+spark,GB10 (unified),D2H,96,57.59,1.75
+spark,GB10 (unified),H2D,96,57.76,1.74
+spark,GB10 (unified),D2H,384,58.90,6.84
+spark,GB10 (unified),H2D,384,58.91,6.83
+spark,GB10 (unified),D2H,768,58.64,13.73
+spark,GB10 (unified),H2D,768,58.48,13.77

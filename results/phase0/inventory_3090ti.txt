@@ -1,0 +1,127 @@
+
+===== host =====
+Linux node-a 6.17.0-23-generic #23~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Tue Apr 14 16:11:48 UTC 2 x86_64 x86_64 x86_64 GNU/Linux
+PRETTY_NAME="Ubuntu 24.04.4 LTS"
+
+===== cpu =====
+Vendor ID:                               AuthenticAMD
+Model name:                              AMD Ryzen 9 3950X 16-Core Processor
+Socket(s):                               1
+NUMA node(s):                            1
+32
+
+===== memory =====
+               total        used        free      shared  buff/cache   available
+Mem:            31Gi       6.4Gi       2.9Gi        93Mi        22Gi        24Gi
+Swap:          8.0Gi       101Mi       7.9Gi
+
+===== disk =====
+/dev/nvme0n1p6  444G  338G   84G  81% /
+
+===== gpu =====
+Sun Dec 20 21:41:36 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.159.03             Driver Version: 580.159.03     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GeForce RTX 3090 Ti     On  |   00000000:0B:00.0  On |                  Off |
+|  0%   34C    P8             25W /  450W |     544MiB /  24564MiB |     32%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|    0   N/A  N/A            1964      G   /usr/lib/xorg/Xorg                      228MiB |
+|    0   N/A  N/A            2575      G   /usr/bin/gnome-shell                     72MiB |
+|    0   N/A  N/A          187121      G   ...rack-uuid=3190708988185955192         90MiB |
+|    0   N/A  N/A          202608      G   /proc/self/exe                           98MiB |
++-----------------------------------------------------------------------------------------+
+name, driver_version, memory.total [MiB], pcie.link.gen.current, pcie.link.width.current, pcie.link.gen.max, pcie.link.width.max
+NVIDIA GeForce RTX 3090 Ti, 580.159.03, 24564 MiB, 1, 8, 4, 16
+
+===== cuda =====
+Cuda compilation tools, release 12.8, V12.8.93
+Build cuda_12.8.r12.8/compiler.35583870_0
+cuda
+cuda-12
+cuda-12.8
+
+===== pci =====
+0b:00.0 VGA compatible controller: NVIDIA Corporation GA102 [GeForce RTX 3090 Ti] (rev a1)
+0b:00.1 Audio device: NVIDIA Corporation GA102 High Definition Audio Controller (rev a1)
+0c:00.0 Ethernet controller: Mellanox Technologies MT28800 Family [ConnectX-5 Ex]
+0c:00.1 Ethernet controller: Mellanox Technologies MT28800 Family [ConnectX-5 Ex]
+0000:0b:00.0 cur=2.5 GT/s PCIe x8 max=16.0 GT/s PCIe x16
+0000:0b:00.1 cur=2.5 GT/s PCIe x8 max=16.0 GT/s PCIe x16
+0000:0c:00.0 cur=16.0 GT/s PCIe x8 max=16.0 GT/s PCIe x16
+0000:0c:00.1 cur=16.0 GT/s PCIe x8 max=16.0 GT/s PCIe x16
+
+===== rdma_link =====
+link mlx5_0/1 state ACTIVE physical_state LINK_UP netdev enp12s0f0np0 
+link mlx5_1/1 state DOWN physical_state DISABLED netdev enp12s0f1np1 
+
+===== ib_devices =====
+mlx5_0 fw=16.29.1016 board=MT_0000000013 state=4: ACTIVE rate=100 Gb/sec (4X EDR) link=Ethernet
+  gid[0]=fe80:0000:0000:0000:9a03:9bff:fe71:5716 IB/RoCE v1 enp12s0f0np0
+  gid[1]=fe80:0000:0000:0000:9a03:9bff:fe71:5716 RoCE v2 enp12s0f0np0
+  gid[2]=fe80:0000:0000:0000:5b7d:7c23:b25d:8f65 IB/RoCE v1 enp12s0f0np0
+  gid[3]=fe80:0000:0000:0000:5b7d:7c23:b25d:8f65 RoCE v2 enp12s0f0np0
+  gid[4]=0000:0000:0000:0000:0000:ffff:0a0a:0a01 IB/RoCE v1 enp12s0f0np0
+  gid[5]=0000:0000:0000:0000:0000:ffff:0a0a:0a01 RoCE v2 enp12s0f0np0
+mlx5_1 fw=16.29.1016 board=MT_0000000013 state=1: DOWN rate=40 Gb/sec (4X QDR) link=Ethernet
+  gid[0]=fe80:0000:0000:0000:9a03:9bff:fe71:5717 IB/RoCE v1 enp12s0f1np1
+  gid[1]=fe80:0000:0000:0000:9a03:9bff:fe71:5717 RoCE v2 enp12s0f1np1
+
+===== netdevs =====
+enp12s0f0np0 mtu=9000 speed=100000 oper=up
+firmware-version: 16.29.1016 (MT_0000000013)
+bus-info: 0000:0c:00.0
+RX:		on
+TX:		on
+enp12s0f1np1 mtu=1500 speed=-1 oper=down
+firmware-version: 16.29.1016 (MT_0000000013)
+bus-info: 0000:0c:00.1
+RX:		on
+TX:		on
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+enp5s0           DOWN           
+enp7s0           UP             <LAN address redacted> 
+enp12s0f0np0     UP             10.10.10.1/24 fe80::5b7d:7c23:b25d:8f65/64 
+enp12s0f1np1     DOWN           
+docker0          DOWN           172.17.0.1/16 fe80::b45d:b1ff:febd:1f49/64 
+
+===== modules =====
+rdma_ucm               36864  0
+rdma_cm               147456  1 rdma_ucm
+iw_cm                  61440  1 rdma_cm
+ib_cm                 147456  1 rdma_cm
+mlx5_fwctl             16384  0
+fwctl                  16384  1 mlx5_fwctl
+mlx5_ib               532480  0
+ib_uverbs             196608  2 rdma_ucm,mlx5_ib
+macsec                 77824  1 mlx5_ib
+ib_core               520192  6 rdma_cm,iw_cm,rdma_ucm,ib_uverbs,mlx5_ib,ib_cm
+mlx5_core            2912256  2 mlx5_fwctl,mlx5_ib
+mlxfw                  36864  1 mlx5_core
+psample                20480  1 mlx5_core
+tls                   155648  1 mlx5_core
+pci_hyperv_intf        12288  1 mlx5_core
+
+===== rdma_pkgs =====
+ibverbs-providers:amd64 50.0-2ubuntu0.2
+libibverbs1:amd64 50.0-2ubuntu0.2
+
+===== limits =====
+memlock: 4094956
+
+===== python =====
+python3: 3.13.5 torch 2.10.0+cu128 12.8 vllm 0.18.0
+~/anaconda3/envs/final/bin/python: 3.10.19 torch 2.8.0+cu128 12.8 vllm 0.10.2
+
+===== hf_cache =====

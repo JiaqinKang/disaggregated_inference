@@ -1,0 +1,145 @@
+{
+ "L": 18,
+ "C": 1024,
+ "clock_rtt_us": 40.68,
+ "T1": {
+  "p256": {
+   "agree_prefix": 128,
+   "n": 128,
+   "checksums_verified_chunks": 1,
+   "first8_split": [
+    34532,
+    425,
+    10965,
+    465,
+    374,
+    458,
+    6364,
+    12089
+   ]
+  },
+  "p1k": {
+   "agree_prefix": 76,
+   "n": 128,
+   "checksums_verified_chunks": 1,
+   "first8_split": [
+    334,
+    19237,
+    66963,
+    2303,
+    9,
+    785,
+    5776,
+    424
+   ]
+  },
+  "p4k": {
+   "agree_prefix": 128,
+   "n": 128,
+   "checksums_verified_chunks": 4,
+   "first8_split": [
+    334,
+    19237,
+    66963,
+    2303,
+    785,
+    220,
+    17,
+    15
+   ]
+  },
+  "p8k": {
+   "agree_prefix": 125,
+   "n": 128,
+   "checksums_verified_chunks": 8,
+   "first8_split": [
+    334,
+    19237,
+    66963,
+    2303,
+    785,
+    350,
+    17366,
+    1113
+   ]
+  }
+ },
+ "T2": {
+  "result": "cancelled",
+  "chunks_sent": 1,
+  "next_request_ok": true,
+  "pass": true
+ },
+ "T3": {
+  "result": "cancelled",
+  "tokens_before_cancel": 41,
+  "prefix_matches_reference": true,
+  "pass": true
+ },
+ "T4": {
+  "result": "req 13: timeout waiting for chunk 1 (landed 0/41943040 B)",
+  "detected_after_s": 14.64,
+  "next_request_ok": true,
+  "pass": true
+ },
+ "T5": {
+  "identical_to_sequential": [
+   false,
+   false,
+   true,
+   false
+  ],
+  "agree_prefix": [
+   76,
+   97,
+   128,
+   5
+  ],
+  "wall_s": 16.71,
+  "ttft_ms": [
+   256.3,
+   420.5,
+   1639.8,
+   4240.6
+  ],
+  "tpot_ms": [
+   121.6,
+   123.0,
+   116.3,
+   98.2
+  ],
+  "pass": false
+ },
+ "T6": {
+  "agree_prefix": [
+   73,
+   81,
+   76,
+   81,
+   76,
+   81
+  ],
+  "busy_retries": [
+   0,
+   0,
+   0,
+   0,
+   124,
+   1
+  ],
+  "wall_s": 18.45,
+  "errors": [],
+  "pass": true
+ },
+ "T7": {
+  "agree_prefix": [
+   76,
+   128,
+   128,
+   97
+  ],
+  "wall_s": 13.44,
+  "pass": true
+ },
+ "all_pass": false
+}
